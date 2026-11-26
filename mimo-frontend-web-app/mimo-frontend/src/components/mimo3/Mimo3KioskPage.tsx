@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { WarningCircle, Info, X, Wrench, WifiSlash } from '@phosphor-icons/react';
 import { Mimo3Screensaver } from './Mimo3Screensaver';
+import { Mimo3OakScreensaver } from './Mimo3OakScreensaver';
 import { Mimo3MainScreen } from './Mimo3MainScreen';
 import { useKioskTheme } from '../../hooks/useKioskTheme';
 import { ChristmasWelcome } from '../festive/christmas/ChristmasWelcome';
@@ -308,11 +309,11 @@ export const Mimo3KioskPage: React.FC<Mimo3KioskPageProps> = ({ kioskId = 'SV-00
   return (
     <div
       className={`relative h-full w-full select-none overflow-hidden font-sans text-[#0F172A] ${
-        kioskTheme === 'christmas' ? 'mimo3-xmas bg-[#FBF5EC]' : 'bg-gradient-to-br from-[#FAFAF9] via-[#F8FAFC] to-[#F1F5F9]'
+        kioskTheme === 'christmas' ? 'mimo3-xmas bg-[#FBF5EC]' : 'bg-[#F3E8D8]'
       }`}
     >
       {/* ================= TOAST NOTIFICATION ================= */}
-      {toastMsg && (
+      {toastMsg && kioskTheme === 'christmas' && (
         <div
           className={`fixed left-1/2 top-9 z-[1000] flex -translate-x-1/2 items-center gap-4 rounded-2xl border px-7 py-4 shadow-xl backdrop-blur-xl transition-all ${
             toastError
@@ -335,6 +336,29 @@ export const Mimo3KioskPage: React.FC<Mimo3KioskPageProps> = ({ kioskId = 'SV-00
         </div>
       )}
 
+      {/* Default 3.0 (Oak & Light): the same toast as a black-glass pill, no backdrop blur */}
+      {toastMsg && kioskTheme !== 'christmas' && (
+        <div
+          role="status"
+          className="fixed left-1/2 top-10 z-[1000] flex -translate-x-1/2 items-center gap-4 rounded-full bg-[#1C1A17] py-4 pl-7 pr-4 text-[#FFF4E2] shadow-[0_0_0_2px_rgba(255,250,240,0.7),0_24px_48px_-16px_rgba(60,35,15,0.55)]"
+          style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
+        >
+          {toastError ? (
+            <WarningCircle size={26} weight="fill" className="text-[#F4A774]" />
+          ) : (
+            <Info size={26} weight="fill" className="text-[#A9C1B3]" />
+          )}
+          <span className="text-[20px] font-semibold">{toastMsg}</span>
+          <button
+            onClick={() => setToastMsg('')}
+            aria-label="Dismiss"
+            className="ml-1 flex h-10 w-10 items-center justify-center rounded-full text-[#FFF4E2]/60 active:bg-white/10"
+          >
+            <X size={18} weight="bold" />
+          </button>
+        </div>
+      )}
+
       {/* ================= OFFLINE WARNING BANNER ================= */}
       {!isOnline && (
         <div className="fixed top-0 inset-x-0 z-[998] flex items-center justify-center gap-3 bg-amber-100 py-2 text-[14px] font-bold text-amber-900 border-b border-amber-200 shadow-sm">
@@ -344,14 +368,24 @@ export const Mimo3KioskPage: React.FC<Mimo3KioskPageProps> = ({ kioskId = 'SV-00
       )}
 
       {/* ================= STEP 1: IDLE SCREENSAVER ================= */}
-      <Mimo3Screensaver
-        isActive={showScreensaver}
-        onTap={() => {
-          playTactileClick();
-          setShowScreensaver(false);
-        }}
-        kioskId={activeKioskId}
-      />
+      {kioskTheme === 'christmas' ? (
+        <Mimo3Screensaver
+          isActive={showScreensaver}
+          onTap={() => {
+            playTactileClick();
+            setShowScreensaver(false);
+          }}
+          kioskId={activeKioskId}
+        />
+      ) : (
+        <Mimo3OakScreensaver
+          isActive={showScreensaver}
+          onTap={() => {
+            playTactileClick();
+            setShowScreensaver(false);
+          }}
+        />
+      )}
 
       {/* ================= STEP 2: MAIN WELCOME SCREEN ================= */}
       {kioskTheme === 'christmas' && (
@@ -365,7 +399,7 @@ export const Mimo3KioskPage: React.FC<Mimo3KioskPageProps> = ({ kioskId = 'SV-00
         />
       )}
       <Mimo3MainScreen
-        isActive={currentScreen === 'main-interface' && kioskTheme !== 'christmas'}
+        isActive={currentScreen === 'main-interface' && kioskTheme !== 'christmas' && !showScreensaver}
         onNext={() => {
           playTactileClick();
           setCurrentScreen('code-entry-screen');
@@ -406,6 +440,7 @@ export const Mimo3KioskPage: React.FC<Mimo3KioskPageProps> = ({ kioskId = 'SV-00
         }
         pages={jobData?.pages || 1}
         copies={jobData?.copies || 1}
+        customerName={jobData?.userName}
         printCode={code}
         colorMode={jobData?.mode?.toLowerCase().match(/color|colour/) ? 'color' : 'bw'}
         kioskId={activeKioskId}

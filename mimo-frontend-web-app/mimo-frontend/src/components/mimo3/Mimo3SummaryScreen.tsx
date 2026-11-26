@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Check, ArrowDown, House, WarningCircle } from '@phosphor-icons/react';
-import { SacredMandala, TempleZariBorder } from './Mimo3Motifs';
+import { Check, ArrowDown, X } from '@phosphor-icons/react';
+import { OakScreen, OakMark, OakSheet, OakSeamRun, icon } from './oak/OakShell';
 import { Mimo3XmasSummary } from '../festive/christmas/screens/mimo3/Mimo3XmasSummary';
 
 interface Mimo3SummaryScreenProps {
@@ -22,6 +22,13 @@ interface Mimo3SummaryScreenProps {
 const BACKEND_URL = 'https://api-upqxuj7evq-uc.a.run.app';
 const DEMO_CODES = ['0000', '9999'];
 const AUTO_RESET_SECONDS = 10;
+// Labels shown on the default screen; `issue` is the value the backend already receives.
+const REPORT_OPTIONS = [
+  { issue: 'Paper Jam', label: 'Paper jam' },
+  { issue: 'Poor Quality', label: 'Poor print quality' },
+  { issue: 'Wrong Page Count', label: 'Wrong number of pages' },
+  { issue: 'Did not print', label: 'Nothing printed' },
+];
 
 export const Mimo3SummaryScreen: React.FC<Mimo3SummaryScreenProps> = ({
   isActive,
@@ -91,128 +98,84 @@ export const Mimo3SummaryScreen: React.FC<Mimo3SummaryScreenProps> = ({
     );
   }
 
+  // ---- "Oak & Light" presentation (default theme) ----
+  const sheets = (jobData?.pages || 1) * (jobData?.copies || 1);
+  const isColour = /colou?r/i.test(jobData?.mode || '');
+
   return (
-    <div
-      className="relative flex h-full w-full select-none flex-col justify-between overflow-hidden bg-gradient-to-br from-[#FAFAF9] via-[#F8FAFC] to-[#F1F5F9] text-[#0F172A]"
-    >
-      {/* Top Zari border */}
-      <TempleZariBorder className="opacity-90" />
+    <OakScreen>
+      <OakMark />
 
-      {/* Background Sacred Geometric Mandala Watermark */}
-      <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-        <SacredMandala size={800} opacity={0.05} />
+      <section className="ok-done-copy">
+        <p className="ok-eyebrow ok-in" style={{ '--d': '0.05s' } as React.CSSProperties}>
+          <span className="ok-tick">
+            <Check {...icon(22)} weight="bold" />
+          </span>
+          Printed
+        </p>
+        <h2 className="ok-h1 ok-in" style={{ '--d': '0.12s' } as React.CSSProperties}>
+          Collect your
+          <br />
+          pages
+        </h2>
+        <p className="ok-lead ok-in" style={{ '--d': '0.2s' } as React.CSSProperties}>
+          From the slot below the screen.
+          <span className="ok-bob">
+            <ArrowDown {...icon(34)} weight="bold" />
+          </span>
+        </p>
+        <p className="ok-file ok-in" style={{ '--d': '0.26s' } as React.CSSProperties}>
+          <span>{jobData?.fileName || 'Your document'}</span>
+          <span>
+            {sheets} {sheets === 1 ? 'sheet' : 'sheets'} · {isColour ? 'Colour' : 'B&W'}
+          </span>
+        </p>
+        <div className="ok-actions ok-in" style={{ '--d': '0.32s' } as React.CSSProperties}>
+          <button onClick={onReset} id="summary-done-btn" className="ok-btn ok-btn--primary">
+            Done
+            <span className="ok-count" aria-label={`Returning to start in ${countdown} seconds`}>
+              {countdown}
+            </span>
+            <span className="ok-btn-timer" style={{ '--dur': `${AUTO_RESET_SECONDS}s` } as React.CSSProperties} />
+          </button>
+          <button onClick={() => setIsReporting(!isReporting)} id="summary-report-btn" className="ok-linkbtn">
+            Report a problem
+          </button>
+        </div>
+      </section>
+
+      <div className="ok-chute ok-chute--done" aria-hidden>
+        <OakSheet colour={isColour} style={{ '--d': '0.9s' } as React.CSSProperties} />
+        <OakSheet colour={isColour} style={{ '--d': '2.7s' } as React.CSSProperties} />
       </div>
+      <OakSeamRun />
 
-      {/* Header */}
-      <header className="relative z-10 flex w-full items-center justify-between px-14 pt-8">
-        <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-300 bg-emerald-50 shadow-sm">
-            <Check size={28} weight="bold" className="text-emerald-600" />
+      {isReporting && (
+        <div className="ok-glass ok-report" role="dialog" aria-label="Report a problem">
+          <div className="ok-report-head">
+            <h2>{reportSuccess ? 'Thank you' : 'What went wrong?'}</h2>
+            <button onClick={() => setIsReporting(false)} className="ok-report-x" aria-label="Close">
+              <X {...icon(34)} weight="bold" />
+            </button>
           </div>
-          <div>
-            <div className="text-[20px] font-black tracking-wide text-[#0F172A]">Print Completed</div>
-            <div className="text-[12px] font-bold tracking-widest text-emerald-600 uppercase">
-              Physical Output Ready
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3 rounded-full border border-[#E2E8F0] bg-white px-5 py-2 shadow-sm">
-          <span className="text-[14px] font-semibold text-[#64748B]">Auto return in</span>
-          <strong className="text-[16px] font-black text-[#EA580C]">{countdown}s</strong>
-        </div>
-      </header>
-
-      {/* Center Layout: Clear instructions pointing to tray */}
-      <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-20">
-        <div className="relative flex w-full max-w-[820px] flex-col items-center rounded-[36px] border border-[#E2E8F0] bg-white p-8 shadow-[0_20px_50px_rgba(0,0,0,0.06)] backdrop-blur-xl">
-          {/* Animated Bouncing Arrow to Tray Below */}
-          <div className="flex flex-col items-center">
-            <div className="flex h-20 w-20 animate-bounce items-center justify-center rounded-full bg-gradient-to-b from-emerald-500 to-teal-600 text-white shadow-[0_12px_28px_rgba(16,185,129,0.35)]">
-              <ArrowDown size={42} weight="bold" />
-            </div>
-            <h2 className="mt-4 text-[44px] font-black tracking-tight text-[#0F172A]">
-              Collect Your Documents
-            </h2>
-            <p className="mt-1 text-[17px] font-medium text-[#475569]">
-              Please take all printed sheets from the dispenser tray below the kiosk.
+          {reportSuccess ? (
+            <p className="ok-report-ok">
+              <i>
+                <Check {...icon(36)} weight="bold" />
+              </i>
+              We’ve let the MIMO team know. We’ll look into it.
             </p>
-          </div>
-
-          {/* Job Receipt Summary Card */}
-          <div className="mt-6 flex w-full items-center justify-between rounded-2xl border border-[#E2E8F0] bg-[#FAFAF9] px-6 py-4 shadow-sm">
-            <div>
-              <div className="text-[12px] font-bold tracking-wider text-[#64748B] uppercase">File Printed</div>
-              <div className="mt-0.5 max-w-[400px] truncate text-[18px] font-black text-[#0F172A]">
-                {jobData?.fileName || 'Official Printed Document'}
-              </div>
-            </div>
-
-            <div className="text-right">
-              <div className="text-[12px] font-bold tracking-wider text-[#64748B] uppercase">Total Pages</div>
-              <div className="mt-0.5 text-[18px] font-black text-emerald-600">
-                {(jobData?.pages || 1) * (jobData?.copies || 1)} Sheets Completed
-              </div>
-            </div>
-          </div>
-
-          {/* Action Button Grid */}
-          <div className="mt-8 flex w-full gap-4">
-            <button
-              onClick={onReset}
-              id="summary-done-btn"
-              className="flex h-[82px] flex-1 items-center justify-center gap-3 rounded-[24px] bg-[#0F172A] text-white shadow-md transition-all active:scale-[0.98] active:bg-[#1E293B] cursor-pointer"
-            >
-              <House size={28} weight="bold" />
-              <span className="text-[20px] font-black tracking-wide">
-                DONE / RETURN HOME
-              </span>
-            </button>
-
-            <button
-              onClick={() => setIsReporting(!isReporting)}
-              className="flex h-[82px] items-center justify-center gap-2.5 rounded-[24px] border border-[#E2E8F0] bg-white px-6 text-[#64748B] shadow-sm transition-all hover:bg-[#FAFAF9] active:scale-95 cursor-pointer"
-            >
-              <WarningCircle size={24} />
-              <span className="text-[15px] font-bold">Report Issue</span>
-            </button>
-          </div>
-
-          {/* Issue Reporting Drawer */}
-          {isReporting && (
-            <div className="mt-6 w-full rounded-2xl border border-amber-200 bg-[#FFFDF7] p-5 shadow-inner">
-              {reportSuccess ? (
-                <div className="text-center font-bold text-emerald-600">
-                  ✓ Issue reported to MIMO operations support. Thank you.
-                </div>
-              ) : (
-                <div className="flex flex-col gap-3">
-                  <span className="text-[14px] font-bold text-[#0F172A]">
-                    What went wrong with your print?
-                  </span>
-                  <div className="flex gap-2">
-                    {['Paper Jam', 'Poor Quality', 'Wrong Page Count', 'Did not print'].map((opt) => (
-                      <button
-                        key={opt}
-                        onClick={() => handleReport(opt)}
-                        className="rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2 text-[13px] font-bold text-[#334155] hover:border-amber-300 hover:bg-[#FEF3C7]"
-                      >
-                        {opt}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+          ) : (
+            <div className="ok-report-opts">
+              {REPORT_OPTIONS.map((opt) => (
+                <button key={opt.issue} onClick={() => handleReport(opt.issue)} className="ok-opt">
+                  {opt.label}
+                </button>
+              ))}
             </div>
           )}
         </div>
-      </main>
-
-      {/* Footer Bar */}
-      <footer className="relative z-10 flex w-full items-center justify-between px-14 pb-6 pt-2 text-[13px] font-semibold text-[#64748B]">
-        <div>MIMO 3.0 • Have a wonderful day!</div>
-        <div>Powered by VisionPrintt</div>
-      </footer>
-    </div>
+      )}
+    </OakScreen>
   );
 };

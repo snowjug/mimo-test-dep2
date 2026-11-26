@@ -1,6 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { CircleNotch, Printer } from '@phosphor-icons/react';
-import { SacredMandala, TempleZariBorder, DiyaLamp } from './Mimo3Motifs';
+import { OakScreen, OakMark, OakSeam, OakSheet } from './oak/OakShell';
 import { Mimo3XmasPrinting } from '../festive/christmas/screens/mimo3/Mimo3XmasPrinting';
 
 interface Mimo3PrintingScreenProps {
@@ -12,6 +11,8 @@ interface Mimo3PrintingScreenProps {
   kioskId?: string | null;
   statusTitle?: string;
   statusSub?: string;
+  /** Customer's name, greeted on the default (Oak & Light) printing screen. */
+  customerName?: string;
   onComplete: () => void;
   onError?: (errorMsg?: string) => void;
   /** Christmas theme: same print logic, festive presentation (the default look is unchanged). */
@@ -29,6 +30,7 @@ export const Mimo3PrintingScreen: React.FC<Mimo3PrintingScreenProps> = ({
   colorMode = 'bw',
   kioskId = 'SV-003',
   statusTitle,
+  customerName,
   onComplete,
   onError,
   christmas = false,
@@ -186,123 +188,86 @@ export const Mimo3PrintingScreen: React.FC<Mimo3PrintingScreenProps> = ({
     );
   }
 
-  return (
-    <div
-      className="relative flex h-full w-full select-none flex-col justify-between overflow-hidden bg-gradient-to-br from-[#FAFAF9] via-[#F8FAFC] to-[#F1F5F9] text-[#0F172A]"
-    >
-      {/* Top Zari border */}
-      <TempleZariBorder className="opacity-90" />
+  // ---- "Oak & Light" presentation (default theme) ----
+  const pct = Math.max(0, Math.min(100, Math.round(progress)));
+  const done = pct >= 100;
+  const totalSheets = Math.max(1, pages * copies);
+  // Real jobs report 10-85 % while sheets come out (see the polling above); the demo runs 0-100 %.
+  const frac = done ? 1 : isDemoCode(printCode) ? pct / 100 : Math.max(0, Math.min(1, (pct - 10) / 80));
+  const sheetsDone = done ? totalSheets : Math.min(totalSheets, Math.floor(frac * totalSheets + 1e-6));
+  const sheetFrac = done ? 1 : Math.max(0, Math.min(1, frac * totalSheets - sheetsDone));
+  const currentSheet = Math.min(totalSheets, sheetsDone + 1);
+  const isColour = colorMode === 'color';
+  const firstName = (customerName || '').trim().split(/\s+/)[0];
+  const greet = firstName && !/^customer$/i.test(firstName) ? `Hi ${firstName}` : 'Printing';
+  const status = done ? 'Printed' : pct < 12 && sheetsDone === 0 ? 'Getting your pages ready' : `Printing sheet ${currentSheet} of ${totalSheets}`;
+  // Only the last few finished sheets stay mounted; each one slides down into the slot once.
+  const falling: number[] = [];
+  for (let i = Math.max(0, sheetsDone - 3); i < sheetsDone; i++) falling.push(i);
 
-      {/* Background Sacred Geometric Mandala Watermark */}
-      <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-        <SacredMandala size={800} opacity={0.05} />
+  return (
+    <OakScreen data-progress={pct}>
+      <OakMark />
+
+      <section className="ok-print-copy" aria-live="polite">
+        <p className="ok-eyebrow ok-in" style={{ '--d': '0.02s' } as React.CSSProperties}>
+          {greet}
+        </p>
+        <div className="ok-pct ok-in" style={{ '--d': '0.08s' } as React.CSSProperties} aria-label={`${pct} percent`}>
+          <span key={pct} className="ok-pct-val">
+            {pct}
+          </span>
+          <small>%</small>
+        </div>
+        <p className="ok-print-status ok-in" style={{ '--d': '0.14s' } as React.CSSProperties}>
+          {!done && <i />}
+          {status}
+        </p>
+        <p className="ok-print-note ok-in" style={{ '--d': '0.2s' } as React.CSSProperties}>
+          Your pages come out of the slot below the screen. Please don’t pull the paper.
+        </p>
+      </section>
+
+      <div className="ok-glass ok-machine ok-in-fade" aria-hidden>
+        <span className="ok-sheen" />
+        {!done && (
+          <OakSheet key={sheetsDone} className="ok-machine-sheet" colour={isColour}>
+            <span className="ok-machine-cover" style={{ '--rest': 1 - sheetFrac } as React.CSSProperties} />
+            <span className="ok-machine-head" style={{ '--rest': 1 - sheetFrac } as React.CSSProperties}>
+              <span />
+            </span>
+          </OakSheet>
+        )}
+        <div className="ok-machine-foot">
+          {Math.min(sheetsDone, totalSheets)} / {totalSheets}
+        </div>
       </div>
 
-      {/* Header bar */}
-      <header className="relative z-10 flex w-full items-center justify-between px-14 pt-8">
-        <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#FDE68A] bg-gradient-to-br from-[#FFFDF7] to-[#FEF3C7] shadow-sm">
-            <Printer size={26} weight="bold" className="text-[#EA580C]" />
-          </div>
-          <div>
-            <div className="text-[20px] font-black tracking-wide text-[#0F172A]">
-              MIMO 3.0 Print Station
-            </div>
-            <div className="text-[12px] font-bold tracking-widest text-[#64748B] uppercase">
-              Station {kioskId || 'SV-003'} • Active Hardware Job
-            </div>
-          </div>
+      <div className="ok-chute ok-chute--print" aria-hidden>
+        {falling.map((i) => (
+          <OakSheet key={i} className="ok-fall" colour={isColour} />
+        ))}
+      </div>
+      <div className="ok-slot-mouth" aria-hidden />
+
+      <dl className="ok-facts ok-in" style={{ '--d': '0.18s' } as React.CSSProperties}>
+        <div className="ok-fact">
+          <dt>Sheets</dt>
+          <dd>{totalSheets}</dd>
         </div>
-
-        <div className="flex items-center gap-3 rounded-full border border-[#E2E8F0] bg-white px-5 py-2 shadow-sm">
-          <span className="h-2.5 w-2.5 animate-ping rounded-full bg-[#EA580C]" />
-          <span className="text-[14px] font-bold tracking-wide text-[#EA580C]">
-            {progress}% Completed
-          </span>
+        <div className="ok-hair" />
+        <div className="ok-fact">
+          <dt>Print</dt>
+          <dd>{isColour ? 'Colour' : 'Black & white'}</dd>
         </div>
-      </header>
-
-      {/* Center Layout: Status Card */}
-      <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-20">
-        <div className="relative flex w-full max-w-[820px] flex-col items-center rounded-[36px] border border-[#E2E8F0] bg-white p-10 shadow-[0_20px_50px_rgba(0,0,0,0.06)] backdrop-blur-xl">
-          {/* Diyas at top corners */}
-          <div className="pointer-events-none absolute -top-5 left-10">
-            <DiyaLamp size={28} />
-          </div>
-          <div className="pointer-events-none absolute -top-5 right-10">
-            <DiyaLamp size={28} />
-          </div>
-
-          <div className="flex items-center gap-3">
-            <h2 className="text-[44px] font-black tracking-tight text-[#0F172A]">
-              {statusTitle || 'Printing in Progress'}
-            </h2>
-            <CircleNotch size={36} className="animate-spin text-[#EA580C]" />
-          </div>
-
-          <p className="mt-2 text-[17px] font-medium text-[#475569]">
-            Please wait while your pages are printed.
-          </p>
-
-          {/* Job Metadata Pill Strip */}
-          <div className="mt-8 grid w-full grid-cols-3 gap-4">
-            <div className="flex flex-col items-center rounded-2xl border border-[#E2E8F0] bg-[#FAFAF9] p-4 shadow-sm">
-              <span className="text-[12px] font-bold tracking-wider text-[#64748B] uppercase">Quantity</span>
-              <span className="mt-1 text-[22px] font-black text-[#0F172A]">
-                {pages} {pages === 1 ? 'Page' : 'Pages'} × {copies} {copies === 1 ? 'Copy' : 'Copies'}
-              </span>
-            </div>
-
-            <div className="flex flex-col items-center rounded-2xl border border-[#E2E8F0] bg-[#FAFAF9] p-4 shadow-sm">
-              <span className="text-[12px] font-bold tracking-wider text-[#64748B] uppercase">Print Mode</span>
-              <span
-                className={`mt-1 text-[22px] font-black ${
-                  colorMode === 'color' ? 'text-purple-600' : 'text-[#334155]'
-                }`}
-              >
-                {colorMode === 'color' ? 'Colour Print' : 'Standard B&W'}
-              </span>
-            </div>
-
-            <div className="flex flex-col items-center rounded-2xl border border-[#E2E8F0] bg-[#FAFAF9] p-4 shadow-sm">
-              <span className="text-[12px] font-bold tracking-wider text-[#64748B] uppercase">Print Code</span>
-              <span className="mt-1 text-[22px] font-black text-[#EA580C]">
-                {printCode || '----'}
-              </span>
-            </div>
-          </div>
-
-          {/* Large High-Contrast Progress Bar */}
-          <div className="mt-8 w-full">
-            <div className="flex justify-between text-[14px] font-bold text-[#64748B]">
-              <span>Hardware Spooling</span>
-              <span>{progress}%</span>
-            </div>
-            <div className="mt-2.5 h-6 w-full overflow-hidden rounded-full border border-[#E2E8F0] bg-[#F1F5F9] p-1">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-[#EA580C] via-[#F97316] to-[#FB923C] shadow-sm transition-all duration-300"
-                style={{ width: `${Math.max(5, progress)}%` }}
-              />
-            </div>
-          </div>
-
-          {/* Current Status Feedback */}
-          <div className="mt-6 flex items-center gap-3 rounded-2xl border border-[#FDE68A] bg-[#FFFDF7] px-6 py-3 shadow-sm">
-            <span className="h-2 w-2 rounded-full bg-[#EA580C] animate-pulse" />
-            <span className="text-[16px] font-semibold text-[#B45309]">
-              {statusMsg}
-            </span>
-          </div>
+        <div className="ok-hair" />
+        <div className="ok-fact">
+          <dt>Code</dt>
+          <dd className="is-code">{printCode || '----'}</dd>
         </div>
-      </main>
+      </dl>
 
-      {/* Footer Bar */}
-      <footer className="relative z-10 flex w-full items-center justify-between px-14 pb-6 pt-2 text-[13px] font-semibold text-[#64748B]">
-        <div>
-          Hardware safety: Do not pull paper while feeding. It will eject automatically.
-        </div>
-        <div>Powered by VisionPrintt</div>
-      </footer>
-    </div>
+      <OakSeam mode="progress" progress={pct} />
+    </OakScreen>
   );
 };
