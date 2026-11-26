@@ -1,55 +1,79 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Palette, Save, CheckCircle2, Loader2, RefreshCw, MonitorSmartphone, Layers } from 'lucide-react';
+import { Check, Loader2, RefreshCw } from 'lucide-react';
 import api from '../../api';
 
 /**
- * Machine UI: which look every kiosk screen shows (the normal "Default" UI or a festival UI such as Christmas),
- * for all machines at once or one by one, plus "Refresh all machines".
- *
- * Kiosks check their theme every 30 s and switch by themselves (only the look changes; codes, printing and
- * payments are untouched). "Refresh all machines" asks every kiosk to reload its screen; each kiosk does it
- * the next time it is idle on its welcome screen, so nobody in the middle of printing is interrupted.
- * Backend: GET/POST /admin/kiosk-themes and POST /admin/kiosk-themes/refresh.
+ * Machine UI: which look each kiosk shows. The current look is always the filled, ticked option (and "Showing …");
+ * tapping the other option switches it in one tap (kiosks follow within ~30 s). "Refresh all machines" asks every
+ * kiosk to reload its screen the next time it is idle, so no print is interrupted.
+ * Backend: GET/POST /admin/kiosk-themes, POST /admin/kiosk-themes/refresh.
  */
 type Theme = 'default' | 'christmas';
-const THEME_LABELS: Record<Theme, string> = { default: 'Default', christmas: 'Christmas' };
-const THEME_HINT: Record<Theme, string> = {
-  default: 'The normal everyday look of each machine.',
-  christmas: 'Festive photos, lights and snow on every screen.',
-};
-const MACHINES: { kioskId: string; name: string }[] = [
+const LABEL: Record<string, string> = { default: 'Default', christmas: 'Christmas' };
+const MACHINES = [
   { kioskId: 'CV-001', name: 'MIMO 1.0' },
   { kioskId: 'SV-002', name: 'MIMO 2.0' },
   { kioskId: 'SV-003', name: 'MIMO 3.0' },
 ];
+const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Never');
 
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'never');
+/** Two-option switch: the current option is filled and marked "Current"; the other applies on tap. */
+const ThemeSwitch: React.FC<{
+  options: Theme[];
+  current: Theme | null;
+  busy: Theme | null;
+  disabled: boolean;
+  onPick: (t: Theme) => void;
+}> = ({ options, current, busy, disabled, onPick }) => (
+  <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--surface-2)] border border-[var(--border)]">
+    {options.map((t) => {
+      const isCurrent = current === t;
+      return (
+        <button
+          key={t}
+          type="button"
+          disabled={disabled || isCurrent}
+          onClick={() => onPick(t)}
+          aria-pressed={isCurrent}
+          className={`h-10 flex items-center justify-center gap-1.5 rounded-lg text-sm font-semibold transition-colors ${
+            isCurrent
+              ? 'bg-[var(--surface)] text-[var(--text-1)] shadow-xs border border-[var(--border)] cursor-default'
+              : 'text-[var(--text-3)] hover:text-[var(--text-1)] cursor-pointer disabled:cursor-not-allowed'
+          }`}
+        >
+          {busy === t ? <Loader2 size={14} className="animate-spin" /> : isCurrent ? <Check size={14} className="text-emerald-600" /> : null}
+          {LABEL[t]}
+        </button>
+      );
+    })}
+  </div>
+);
 
 export const MachineUIPage: React.FC = () => {
   const [saved, setSaved] = useState<Record<string, Theme>>({});
-  const [draft, setDraft] = useState<Record<string, Theme>>({});
   const [available, setAvailable] = useState<Theme[]>(['default', 'christmas']);
-  const [allChoice, setAllChoice] = useState<Theme>('christmas');
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const [refreshAt, setRefreshAt] = useState<string | null>(null);
-  const [busy, setBusy] = useState<'' | 'load' | 'all' | 'one' | 'refresh'>('');
+  const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState<{ target: string; theme?: Theme } | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
+  const flash = (ok: boolean, text: string) => {
+    setNotice({ ok, text });
+    window.setTimeout(() => setNotice(null), 5000);
+  };
+
   const load = useCallback(async () => {
-    setBusy('load');
     try {
       const res = await api.get('/admin/kiosk-themes');
-      const themes = (res.data && res.data.themes) || {};
-      setSaved(themes);
-      setDraft(themes);
+      setSaved((res.data && res.data.themes) || {});
       if (Array.isArray(res.data?.available)) setAvailable(res.data.available);
       setUpdatedAt(res.data?.updatedAt || null);
       setRefreshAt(res.data?.refreshAt || null);
+      setLoaded(true);
     } catch (err) {
       console.error('Failed to load machine UI settings:', err);
-      setNotice({ ok: false, text: 'Could not load the current machine UI.' });
-    } finally {
-      setBusy('');
+      flash(false, 'Could not load the current machine UI.');
     }
   }, []);
 
@@ -57,182 +81,104 @@ export const MachineUIPage: React.FC = () => {
     load();
   }, [load]);
 
-  const flash = (ok: boolean, text: string) => {
-    setNotice({ ok, text });
-    window.setTimeout(() => setNotice(null), 6000);
-  };
-
-  const applyThemes = async (themes: Record<string, Theme>, mode: 'all' | 'one') => {
-    setBusy(mode);
+  const apply = async (themes: Record<string, Theme>, target: string, theme: Theme) => {
+    setBusy({ target, theme });
     try {
       const res = await api.post('/admin/kiosk-themes', { themes });
-      const next = (res.data && res.data.themes) || { ...saved, ...themes };
-      setSaved(next);
-      setDraft(next);
+      setSaved((s) => (res.data && res.data.themes) || { ...s, ...themes });
       setUpdatedAt(res.data?.updatedAt || new Date().toISOString());
-      flash(true, 'Saved. The machines will switch by themselves within about 30 seconds.');
+      flash(true, `Switched to ${LABEL[theme]}. Machines update within 30 seconds.`);
     } catch (err) {
       console.error('Failed to save machine UI:', err);
-      flash(false, 'Could not save. Nothing was changed on the machines.');
+      flash(false, 'Could not switch. Nothing was changed.');
     } finally {
-      setBusy('');
+      setBusy(null);
     }
   };
 
-  const applyAll = () => applyThemes(Object.fromEntries(MACHINES.map((m) => [m.kioskId, allChoice])), 'all');
-  const changed = MACHINES.filter((m) => draft[m.kioskId] && draft[m.kioskId] !== saved[m.kioskId]);
-  const applyChanged = () => applyThemes(Object.fromEntries(changed.map((m) => [m.kioskId, draft[m.kioskId]])), 'one');
-
   const refreshAll = async () => {
-    setBusy('refresh');
+    setBusy({ target: 'refresh' });
     try {
       const res = await api.post('/admin/kiosk-themes/refresh', {});
       setRefreshAt(res.data?.refreshAt || new Date().toISOString());
-      flash(true, 'Refresh sent. Each machine reloads within about 30 seconds, as soon as nobody is using it.');
+      flash(true, 'Refresh sent. Each machine reloads when it is free.');
     } catch (err) {
       console.error('Failed to refresh machines:', err);
       flash(false, 'Could not send the refresh.');
     } finally {
-      setBusy('');
+      setBusy(null);
     }
   };
 
-  const allSame = MACHINES.every((m) => (saved[m.kioskId] || 'default') === (saved[MACHINES[0].kioskId] || 'default'));
+  const themeOf = (id: string): Theme => (saved[id] as Theme) || 'default';
+  const first = themeOf(MACHINES[0].kioskId);
+  const allCurrent: Theme | null = loaded && MACHINES.every((m) => themeOf(m.kioskId) === first) ? first : null;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-1)]">Machine UI</h1>
-        <p className="text-xs sm:text-sm text-[var(--text-2)] mt-1">
-          Choose the look of every kiosk screen. Only the look changes; codes, printing and payments work the same.
-        </p>
-      </div>
-
+    <div className="max-w-2xl space-y-4">
       {notice && (
         <div className={`rounded-xl border px-4 py-3 text-sm font-medium ${notice.ok ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-300'}`}>
           {notice.text}
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* All machines at once */}
-        <section className="p-5 sm:p-6 rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-xs flex flex-col gap-5">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="font-bold text-base text-[var(--text-1)]">All machines at once</h2>
-              <p className="text-xs text-[var(--text-3)]">
-                Now: {allSame ? `${THEME_LABELS[(saved[MACHINES[0].kioskId] as Theme) || 'default']} on every machine` : 'mixed (see below)'}
-              </p>
-            </div>
-            <div className="w-8 h-8 rounded-xl bg-red-500/10 text-red-500 flex items-center justify-center"><Layers size={16} /></div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            {available.map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setAllChoice(t)}
-                className={`text-left p-4 rounded-xl border transition-all cursor-pointer ${
-                  allChoice === t ? (t === 'christmas' ? 'border-red-500 bg-red-500/10' : 'border-[var(--text-1)] bg-[var(--surface-2)]') : 'border-[var(--border)] hover:border-[var(--text-3)]'
-                }`}
-              >
-                <div className="text-sm font-bold text-[var(--text-1)]">{THEME_LABELS[t]}</div>
-                <div className="text-[11px] text-[var(--text-3)] mt-1">{THEME_HINT[t]}</div>
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            onClick={applyAll}
-            disabled={!!busy}
-            className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-bold bg-red-600 text-white hover:bg-red-700 disabled:opacity-60 cursor-pointer"
-          >
-            {busy === 'all' ? <Loader2 size={16} className="animate-spin" /> : <Palette size={16} />}
-            Apply {THEME_LABELS[allChoice]} to all machines
-          </button>
-        </section>
-
-        {/* Refresh */}
-        <section className="p-5 sm:p-6 rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-xs flex flex-col gap-5">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="font-bold text-base text-[var(--text-1)]">Refresh machine screens</h2>
-              <p className="text-xs text-[var(--text-3)]">Last refresh: {when(refreshAt)}</p>
-            </div>
-            <div className="w-8 h-8 rounded-xl bg-sky-500/10 text-sky-500 flex items-center justify-center"><MonitorSmartphone size={16} /></div>
-          </div>
-          <p className="text-sm text-[var(--text-2)]">
-            Reloads the screen on every machine, for example after an update. Each machine waits until nobody is using it,
-            so a print in progress is never interrupted.
-          </p>
-          <button
-            type="button"
-            onClick={refreshAll}
-            disabled={!!busy}
-            className="mt-auto flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-bold border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-1)] hover:border-[var(--text-3)] disabled:opacity-60 cursor-pointer"
-          >
-            {busy === 'refresh' ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
-            Refresh all machines
-          </button>
-        </section>
-      </div>
-
-      {/* One machine at a time */}
-      <section className="p-5 sm:p-6 rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-xs">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h2 className="font-bold text-base text-[var(--text-1)]">Each machine</h2>
-            <p className="text-xs text-[var(--text-3)]">Last changed: {when(updatedAt)}</p>
-          </div>
-          <button type="button" onClick={load} disabled={!!busy} className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-2)] hover:text-[var(--text-1)] cursor-pointer">
-            <RefreshCw size={13} className={busy === 'load' ? 'animate-spin' : ''} /> Reload
-          </button>
+      {/* All machines */}
+      <section className="p-4 sm:p-5 rounded-2xl bg-[var(--surface)] border border-[var(--border)] space-y-3">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="font-semibold text-[var(--text-1)]">All machines</h2>
+          <span className="text-xs text-[var(--text-3)]">
+            {!loaded ? 'Loading…' : allCurrent ? <>All showing <span className="font-semibold text-emerald-600">{LABEL[allCurrent]}</span></> : 'Mixed'}
+          </span>
         </div>
-        <div className="space-y-2.5">
-          {MACHINES.map((m) => {
-            const current = draft[m.kioskId] || 'default';
-            return (
-              <div key={m.kioskId} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[var(--surface-2)] border border-[var(--border)]">
-                <div>
-                  <div className="text-sm font-bold text-[var(--text-1)]">{m.name}</div>
-                  <div className="text-[11px] font-mono text-[var(--text-3)]">
-                    {m.kioskId} · showing: {THEME_LABELS[(saved[m.kioskId] as Theme) || 'default']}
-                  </div>
-                </div>
-                <div className="flex items-center gap-1 p-1 rounded-lg bg-[var(--surface)] border border-[var(--border)]">
-                  {available.map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      disabled={!!busy}
-                      onClick={() => setDraft((d) => ({ ...d, [m.kioskId]: t }))}
-                      className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all cursor-pointer ${
-                        current === t
-                          ? t === 'christmas' ? 'bg-red-600 text-white shadow-xs' : 'bg-[var(--text-1)] text-[var(--surface)] shadow-xs'
-                          : 'text-[var(--text-2)] hover:text-[var(--text-1)]'
-                      }`}
-                    >
-                      {THEME_LABELS[t] || t}
-                    </button>
-                  ))}
-                </div>
+        <ThemeSwitch
+          options={available}
+          current={allCurrent}
+          busy={busy?.target === 'all' ? busy.theme || null : null}
+          disabled={!loaded || !!busy}
+          onPick={(t) => apply(Object.fromEntries(MACHINES.map((m) => [m.kioskId, t])), 'all', t)}
+        />
+      </section>
+
+      {/* Each machine */}
+      <section className="p-4 sm:p-5 rounded-2xl bg-[var(--surface)] border border-[var(--border)]">
+        <div className="flex items-baseline justify-between gap-3 mb-3">
+          <h2 className="font-semibold text-[var(--text-1)]">Each machine</h2>
+          <span className="text-xs text-[var(--text-3)]">Changed: {when(updatedAt)}</span>
+        </div>
+        <div className="divide-y divide-[var(--border)]">
+          {MACHINES.map((m) => (
+            <div key={m.kioskId} className="py-3 first:pt-0 last:pb-0 grid grid-cols-[1fr_minmax(0,15rem)] items-center gap-3">
+              <div className="min-w-0">
+                <div className="text-sm font-semibold text-[var(--text-1)]">{m.name}</div>
+                <div className="text-xs text-[var(--text-3)]">{loaded ? <>Showing <span className="font-semibold text-emerald-600">{LABEL[themeOf(m.kioskId)]}</span></> : m.kioskId}</div>
               </div>
-            );
-          })}
+              <ThemeSwitch
+                options={available}
+                current={loaded ? themeOf(m.kioskId) : null}
+                busy={busy?.target === m.kioskId ? busy.theme || null : null}
+                disabled={!loaded || !!busy}
+                onPick={(t) => apply({ [m.kioskId]: t }, m.kioskId, t)}
+              />
+            </div>
+          ))}
         </div>
-        <div className="flex justify-end mt-4">
-          <button
-            type="button"
-            onClick={applyChanged}
-            disabled={!!busy || changed.length === 0}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${
-              changed.length === 0 ? 'bg-[var(--surface-2)] text-[var(--text-3)] cursor-not-allowed' : 'bg-red-600 text-white hover:bg-red-700 cursor-pointer'
-            }`}
-          >
-            {busy === 'one' ? <Loader2 size={15} className="animate-spin" /> : changed.length ? <Save size={15} /> : <CheckCircle2 size={15} />}
-            {changed.length ? `Apply to ${changed.length} machine${changed.length > 1 ? 's' : ''}` : 'Up to date'}
-          </button>
+      </section>
+
+      {/* Refresh */}
+      <section className="p-4 sm:p-5 rounded-2xl bg-[var(--surface)] border border-[var(--border)] flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="font-semibold text-[var(--text-1)]">Refresh screens</h2>
+          <p className="text-xs text-[var(--text-3)]">Last: {when(refreshAt)}</p>
         </div>
+        <button
+          type="button"
+          onClick={refreshAll}
+          disabled={!loaded || !!busy}
+          className="shrink-0 h-10 px-4 flex items-center gap-2 rounded-xl text-sm font-semibold border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-1)] hover:border-[var(--text-3)] disabled:opacity-60 cursor-pointer"
+        >
+          <RefreshCw size={15} className={busy?.target === 'refresh' ? 'animate-spin' : ''} />
+          Refresh all
+        </button>
       </section>
     </div>
   );
