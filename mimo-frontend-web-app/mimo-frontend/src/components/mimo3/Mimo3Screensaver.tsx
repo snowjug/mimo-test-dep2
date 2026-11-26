@@ -404,7 +404,8 @@ export const Mimo3Screensaver: React.FC<Mimo3ScreensaverProps> = ({
       <canvas
         ref={canvasRef}
         onClick={onTap}
-        className="absolute inset-0 z-10 h-full w-full cursor-pointer"
+        // touch-none: a finger that slides slightly while tapping is still a tap (no pan/scroll cancels the click)
+        className="absolute inset-0 z-10 h-full w-full cursor-pointer touch-none"
       />
 
       {/* Top Zari border accent */}
