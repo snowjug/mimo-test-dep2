@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { WarningCircle, Info, X, Wrench, WifiSlash } from '@phosphor-icons/react';
-import { Mimo3Screensaver } from './Mimo3Screensaver';
+import { Mimo3XmasScreensaver } from '../festive/christmas/screens/mimo3/Mimo3XmasScreensaver';
 import { Mimo3OakScreensaver } from './Mimo3OakScreensaver';
 import { Mimo3MainScreen } from './Mimo3MainScreen';
 import { useKioskTheme } from '../../hooks/useKioskTheme';
@@ -369,13 +369,12 @@ export const Mimo3KioskPage: React.FC<Mimo3KioskPageProps> = ({ kioskId = 'SV-00
 
       {/* ================= STEP 1: IDLE SCREENSAVER ================= */}
       {kioskTheme === 'christmas' ? (
-        <Mimo3Screensaver
+        <Mimo3XmasScreensaver
           isActive={showScreensaver}
           onTap={() => {
             playTactileClick();
             setShowScreensaver(false);
           }}
-          kioskId={activeKioskId}
         />
       ) : (
         <Mimo3OakScreensaver
