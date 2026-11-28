@@ -496,13 +496,16 @@ export const Mimo3KioskPage: React.FC<Mimo3KioskPageProps> = ({ kioskId = 'SV-00
       />
 
       {/* ================= SECRET DIAGNOSTIC MODAL TRIGGER ================= */}
-      {/* Tapping the top-left corner 5 times triggers the technician diagnostic overlay */}
-      <div
-        onClick={handleOmTap}
-        aria-hidden="true"
-        className="fixed top-0 left-0 h-24 w-32 z-[990] cursor-pointer opacity-0"
-        title="Diagnostic Hotspot"
-      />
+      {/* Tapping the top-left corner 5 times triggers the technician diagnostic overlay. Only on the welcome
+          screen: on the other screens this invisible corner sat on top of the Back button and swallowed its taps. */}
+      {currentScreen === 'main-interface' && !showScreensaver && (
+        <div
+          onClick={handleOmTap}
+          aria-hidden="true"
+          className="fixed top-0 left-0 h-24 w-32 z-[990] cursor-pointer opacity-0"
+          title="Diagnostic Hotspot"
+        />
+      )}
 
       {/* ================= TECHNICIAN DIAGNOSTIC MODAL ================= */}
       {showDiagnostics && (
