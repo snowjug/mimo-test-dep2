@@ -139,5 +139,7 @@
   "POST /upload-url",
   "POST /whatsapp-flow-endpoint",
   "POST /whatsapp-webhook",
-  "PUT /profile"
+  "PUT /profile",
+  "GET /admin/machines",
+  "PUT /admin/machines/:kioskId"
 ]

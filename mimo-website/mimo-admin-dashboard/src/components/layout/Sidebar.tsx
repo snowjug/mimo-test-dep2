@@ -46,7 +46,7 @@ const NAV_CORE: NavItemDef[] = [
 // not as separate top-level nav entries — see GuardianPage.tsx for the boundary this preserves.
 const NAV_INFRA: NavItemDef[] = [
   { id: 'guardian',   label: 'Edge Guardian',        icon: ShieldCheck },
-  { id: 'machine-ui', label: 'Machine UI',           icon: Palette },
+  { id: 'machine-ui', label: 'My Machines',          icon: Palette },
 ];
 
 const NAV_ANALYTICS: NavItemDef[] = [

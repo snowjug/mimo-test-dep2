@@ -10,6 +10,7 @@ const ads = require("../controllers/ads.controller");
 const tools = require("../controllers/technicalTools.controller");
 const outage = require("../controllers/outage.controller");
 const kioskTheme = require("../controllers/kioskTheme.controller");
+const machineDirectory = require("../controllers/machineDirectory.controller");
 
 const router = express.Router();
 const { loginLimiter } = createLimiters(db);
@@ -26,6 +27,8 @@ router.post("/admin/screensaver", adminAuthMiddleware, admin.postAdminScreensave
 router.get("/admin/kiosk-themes", adminAuthMiddleware, kioskTheme.getAdminKioskThemes);
 router.post("/admin/kiosk-themes", adminAuthMiddleware, kioskTheme.postAdminKioskThemes);
 router.post("/admin/kiosk-themes/refresh", adminAuthMiddleware, kioskTheme.postAdminKioskRefresh);
+router.get("/admin/machines", adminAuthMiddleware, machineDirectory.getAdminMachines);
+router.put("/admin/machines/:kioskId", adminAuthMiddleware, machineDirectory.putAdminMachine);
 router.post("/admin/upload-url", adminAuthMiddleware, admin.postGetAdminUploadUrl);
 router.get("/admin/hardware", adminAuthMiddleware, admin.getAdminHardware);
 router.post("/admin/hardware", adminAuthMiddleware, admin.postAdminHardware);

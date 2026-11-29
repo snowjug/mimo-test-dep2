@@ -64,7 +64,7 @@ const TITLES: Record<string, string> = {
   chat: 'Team Chat',
   advertisements: 'Advertisements',
   guardian: 'Edge Guardian',
-  'machine-ui': 'Machine UI',
+  'machine-ui': 'My Machines',
 };
 
 // Kiosk Network and System Configuration live inside Edge Guardian as sub-tabs now, not as their
@@ -83,7 +83,7 @@ const MORE = [
   { id: 'finance',         label: 'Finance',            icon: IndianRupee },
   { id: 'chat',            label: 'Team Chat',          icon: MessageCircle },
   { id: 'advertisements',  label: 'Advertisements',     icon: Megaphone },
-  { id: 'machine-ui',      label: 'Machine UI',         icon: Palette },
+  { id: 'machine-ui',      label: 'My Machines',        icon: Palette },
 ];
 
 /** Bottom sheet used for "More" and the alerts list. */
