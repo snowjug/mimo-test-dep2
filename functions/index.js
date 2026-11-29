@@ -42,6 +42,7 @@ exports.api = onRequest(
       "FLOW_APP_SECRET",
       "WA_ACCESS_TOKEN",
       "WA_APP_SECRET",
+      "TELEGRAM_BOT_TOKEN",
     ],
   },
   app

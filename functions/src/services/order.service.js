@@ -171,7 +171,7 @@ async function resolveCustomerEmail({ db = defaultDb, userId, orderId, reqUser, 
  *   anything is written. The website controller never passes this.
  * @returns {Promise<{orderId:string, paymentSessionId:string|null, amount:number, free?:boolean, printCode?:string}>}
  */
-async function createOrderForUser({ db = defaultDb, userId, jobIds, printOptions, couponCode, coinsToUse, customer = {}, reqUser, channel } = {}) {
+async function createOrderForUser({ db = defaultDb, userId, jobIds, printOptions, couponCode, coinsToUse, customer = {}, reqUser, channel, returnTo } = {}) {
   let coinsRequested = 0;
   if (coinsToUse !== undefined && coinsToUse !== null && coinsToUse !== "") {
     coinsRequested = Number(coinsToUse);
@@ -644,7 +644,8 @@ async function createOrderForUser({ db = defaultDb, userId, jobIds, printOptions
           customer_email: customerEmail,
         },
         order_meta: {
-          return_url: `https://printmimo.tech/payment-verify?order_id={order_id}`,
+          // Telegram Mini App orders return to the Mini App (only this fixed URL can be chosen, never a caller URL).
+          return_url: returnTo === "telegram" ? "https://printmimo.tech/tg?order_id={order_id}" : `https://printmimo.tech/payment-verify?order_id={order_id}`,
         },
       },
       { headers: cashfreeHeaders, timeout: 10000 }
@@ -968,6 +969,23 @@ async function fulfillPaidOrder({ db = defaultDb, userId, orderId, reqUser, cust
     }
   } catch (waErr) {
     console.error("[WHATSAPP] Paid order notification failed:", waErr);
+  }
+
+  // Telegram customers get the code in their MIMO chat too (users.telegramChatId is set by /telegram/session).
+  try {
+    const tgUserDoc = await db.collection("users").doc(userId).get();
+    const tgChatId = tgUserDoc.exists ? tgUserDoc.data().telegramChatId : null;
+    if (tgChatId) {
+      const { sendTelegramMessage, printNowKeyboard } = require("./telegram.service");
+      const machine = directKioskId === "CV-001" ? "MIMO 1.0" : directKioskId === "SV-002" ? "MIMO 2.0" : directKioskId === "SV-003" ? "MIMO 3.0" : "any MIMO machine";
+      await sendTelegramMessage(
+        tgChatId,
+        `✅ <b>Payment received!</b>\n\nYour print code:\n<code>${printCode}</code>\n\nType it on <b>${machine}</b> to collect your pages. 🖨️`,
+        printNowKeyboard("🖨️  Print another file"),
+      );
+    }
+  } catch (tgErr) {
+    console.error("[TELEGRAM] Paid order notification failed:", tgErr.message);
   }
 
   return { printCode, directKioskId };

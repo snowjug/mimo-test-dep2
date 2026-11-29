@@ -23,6 +23,7 @@ const postCreateOrder = async (req, res) => {
       coinsToUse,
       customer: { phone: req.body?.customerPhone, name: req.body?.customerName, email: req.body?.customerEmail },
       reqUser: req.user,
+      returnTo: req.body?.returnTo === "telegram" ? "telegram" : undefined,
     });
     if (result.free) {
       return res.json({ orderId: result.orderId, paymentSessionId: null, amount: 0, printCode: result.printCode, free: true });

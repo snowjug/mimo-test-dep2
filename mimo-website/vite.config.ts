@@ -65,7 +65,9 @@ export default defineConfig({
               '/about',
               '/refund-policy'
             ];
-            if (url === '/' || url === '/landing') {
+            if (url === '/tg' || url === '/tg/') {
+              req.url = '/tg.html';
+            } else if (url === '/' || url === '/landing') {
               req.url = '/index.html';
             } else if (url === '/blog') {
               req.url = '/blog.html';
@@ -85,7 +87,8 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: {
-        app: path.resolve(__dirname, 'app.html')
+        app: path.resolve(__dirname, 'app.html'),
+        tg: path.resolve(__dirname, 'tg.html')
       }
     }
   },

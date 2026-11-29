@@ -142,5 +142,7 @@
   "PUT /profile",
   "GET /admin/machines",
   "PUT /admin/machines/:kioskId",
-  "POST /admin/machines/:kioskId/power"
+  "POST /admin/machines/:kioskId/power",
+  "POST /telegram/session",
+  "POST /telegram/webhook"
 ]

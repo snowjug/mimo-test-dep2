@@ -84,6 +84,10 @@
       "destination": "/blog/:slug.html"
     },
     {
+      "source": "/tg",
+      "destination": "/tg.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/app.html"
     }
