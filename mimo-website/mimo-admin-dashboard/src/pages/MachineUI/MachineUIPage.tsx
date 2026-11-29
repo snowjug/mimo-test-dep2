@@ -97,7 +97,7 @@ const Field: React.FC<{
   </label>
 );
 
-type Tab = 'machines' | 'health';
+type Tab = 'machines' | 'screen' | 'health';
 
 export const MachineUIPage: React.FC = () => {
   const [tab, setTab] = useState<Tab>(() => (window.location.pathname.includes('guardian') ? 'health' : 'machines'));
@@ -216,7 +216,7 @@ export const MachineUIPage: React.FC = () => {
 
   const tabs = (
     <div className="flex items-center gap-1.5 border-b border-[var(--border)]">
-      {([['machines', 'Machines'], ['health', 'Health & network']] as [Tab, string][]).map(([id, label]) => (
+      {([['machines', 'Machines'], ['screen', 'Change UI'], ['health', 'Health & network']] as [Tab, string][]).map(([id, label]) => (
         <button
           key={id}
           type="button"
@@ -230,6 +230,72 @@ export const MachineUIPage: React.FC = () => {
       ))}
     </div>
   );
+
+  if (tab === 'screen') {
+    return (
+      <div className="max-w-3xl space-y-4">
+        {tabs}
+        {notice && (
+          <div className={`rounded-xl border px-4 py-3 text-sm font-medium ${notice.ok ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-300'}`}>
+            {notice.text}
+          </div>
+        )}
+        <section className="p-4 sm:p-5 rounded-2xl bg-[var(--surface)] border border-[var(--border)]">
+          <h2 className="font-semibold text-[var(--text-1)] mb-3">Each machine</h2>
+          <div className="divide-y divide-[var(--border)]">
+            {machines.filter((m) => themeIds.includes(m.kioskId)).map((m) => (
+              <div key={m.kioskId} className="py-3 first:pt-0 last:pb-0 grid grid-cols-[1fr_minmax(0,15rem)] items-center gap-3">
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-[var(--text-1)] truncate">{m.name}</div>
+                  <div className="text-xs text-[var(--text-3)]">Showing <span className="font-semibold text-emerald-600">{LABEL[themeOf(m.kioskId)]}</span></div>
+                </div>
+                <ThemeSwitch
+                  options={available}
+                  current={loaded ? themeOf(m.kioskId) : null}
+                  busy={busy?.target === m.kioskId ? busy.theme || null : null}
+                  disabled={!loaded || !!busy}
+                  onPick={(t) => applyTheme({ [m.kioskId]: t }, m.kioskId, t)}
+                />
+              </div>
+            ))}
+          </div>
+        </section>
+        {loaded && themeIds.length > 1 && (
+          <section className="p-4 sm:p-5 rounded-2xl bg-[var(--surface)] border border-[var(--border)] space-y-3">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="font-semibold text-[var(--text-1)]">Screen on all machines</h2>
+              <span className="text-xs text-[var(--text-3)]">
+                {allCurrent ? <>All showing <span className="font-semibold text-emerald-600">{LABEL[allCurrent]}</span></> : 'Mixed'}
+              </span>
+            </div>
+            <ThemeSwitch
+              options={available}
+              current={allCurrent}
+              busy={busy?.target === 'all' ? busy.theme || null : null}
+              disabled={!!busy}
+              onPick={(t) => applyTheme(Object.fromEntries(themeIds.map((id) => [id, t])), 'all', t)}
+            />
+          </section>
+        )}
+
+        <section className="p-4 sm:p-5 rounded-2xl bg-[var(--surface)] border border-[var(--border)] flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="font-semibold text-[var(--text-1)]">Refresh screens</h2>
+            <p className="text-xs text-[var(--text-3)]">Last: {when(refreshAt)}</p>
+          </div>
+          <button
+            type="button"
+            onClick={refreshAll}
+            disabled={!loaded || !!busy}
+            className="shrink-0 h-10 px-4 flex items-center gap-2 rounded-xl text-sm font-semibold border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-1)] hover:border-[var(--text-3)] disabled:opacity-60 cursor-pointer"
+          >
+            <RefreshCw size={15} className={busy?.target === 'refresh' ? 'animate-spin' : ''} />
+            Refresh all
+          </button>
+        </section>
+      </div>
+    );
+  }
 
   if (tab === 'health') {
     return (
@@ -258,7 +324,6 @@ export const MachineUIPage: React.FC = () => {
       {machines.map((m) => {
         const d = drafts[m.kioskId] || toDraft(m);
         const dirty = !sameDraft(d, toDraft(m));
-        const hasTheme = themeIds.includes(m.kioskId);
         const isOn = m.status === 'ACTIVE';
         return (
           <section key={m.kioskId} className={`p-4 sm:p-5 rounded-2xl bg-[var(--surface)] border border-[var(--border)] space-y-4 ${isOn ? '' : 'opacity-80'}`}>
@@ -314,20 +379,6 @@ export const MachineUIPage: React.FC = () => {
             </div>
 
             <div className="flex flex-col sm:flex-row sm:items-end gap-3">
-              {hasTheme && (
-                <div className="flex-1 min-w-0">
-                  <span className="block text-xs font-medium text-[var(--text-3)] mb-1">
-                    Screen · showing <span className="font-semibold text-emerald-600">{LABEL[themeOf(m.kioskId)]}</span>
-                  </span>
-                  <ThemeSwitch
-                    options={available}
-                    current={loaded ? themeOf(m.kioskId) : null}
-                    busy={busy?.target === m.kioskId ? busy.theme || null : null}
-                    disabled={!loaded || !!busy}
-                    onPick={(t) => applyTheme({ [m.kioskId]: t }, m.kioskId, t)}
-                  />
-                </div>
-              )}
               <div className="flex gap-2 sm:ml-auto">
                 {dirty && (
                   <button
@@ -354,39 +405,6 @@ export const MachineUIPage: React.FC = () => {
         );
       })}
 
-      {loaded && themeIds.length > 1 && (
-        <section className="p-4 sm:p-5 rounded-2xl bg-[var(--surface)] border border-[var(--border)] space-y-3">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="font-semibold text-[var(--text-1)]">Screen on all machines</h2>
-            <span className="text-xs text-[var(--text-3)]">
-              {allCurrent ? <>All showing <span className="font-semibold text-emerald-600">{LABEL[allCurrent]}</span></> : 'Mixed'}
-            </span>
-          </div>
-          <ThemeSwitch
-            options={available}
-            current={allCurrent}
-            busy={busy?.target === 'all' ? busy.theme || null : null}
-            disabled={!!busy}
-            onPick={(t) => applyTheme(Object.fromEntries(themeIds.map((id) => [id, t])), 'all', t)}
-          />
-        </section>
-      )}
-
-      <section className="p-4 sm:p-5 rounded-2xl bg-[var(--surface)] border border-[var(--border)] flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="font-semibold text-[var(--text-1)]">Refresh screens</h2>
-          <p className="text-xs text-[var(--text-3)]">Last: {when(refreshAt)}</p>
-        </div>
-        <button
-          type="button"
-          onClick={refreshAll}
-          disabled={!loaded || !!busy}
-          className="shrink-0 h-10 px-4 flex items-center gap-2 rounded-xl text-sm font-semibold border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-1)] hover:border-[var(--text-3)] disabled:opacity-60 cursor-pointer"
-        >
-          <RefreshCw size={15} className={busy?.target === 'refresh' ? 'animate-spin' : ''} />
-          Refresh all
-        </button>
-      </section>
     </div>
   );
 };
