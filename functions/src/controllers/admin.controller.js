@@ -860,6 +860,11 @@ const getAdminUsers = async (req, res) => {
         mobileNumber: u.mobileNumber || u.phoneNumber || "—",
         googleUser: Boolean(u.googleUser),
         isGuest: Boolean(u.isGuest),
+        // Where the customer came from: Telegram Mini App, WhatsApp bot/flow, or the website (default).
+        channel: (u.telegramId || u.signupChannel === "telegram") ? "telegram"
+          : (u.isWhatsAppUser || u.signupChannel === "whatsapp" || /^wa_\d+@mimo\.guest$/.test(String(u.email || ""))) ? "whatsapp"
+          : "website",
+        telegramUsername: u.telegramUsername || null,
         mimoCoins,
         couponsUsed: [...stats.couponsUsed],
         totalDiscountSaved: Number(stats.totalDiscountSaved.toFixed(2)),
@@ -891,7 +896,12 @@ const getAdminUsers = async (req, res) => {
         activeCustomers,
         conversionRate,
         avgRevenuePerUser,
-        totalRevenue: Number(totalRevenue.toFixed(2))
+        totalRevenue: Number(totalRevenue.toFixed(2)),
+        channels: {
+          website: userList.filter((x) => x.channel === "website").length,
+          whatsapp: userList.filter((x) => x.channel === "whatsapp").length,
+          telegram: userList.filter((x) => x.channel === "telegram").length,
+        },
       },
       users: userList
     });
