@@ -161,6 +161,34 @@ export const TgApp: React.FC = () => {
     haptic.success();
   };
 
+  /* ── "Pay" tapped in the chat: /tg?pay=<paymentSessionId>&order=<orderId> → straight to Cashfree ── */
+  useEffect(() => {
+    const qs = new URLSearchParams(window.location.search);
+    const sessionId = qs.get('pay');
+    const orderId = qs.get('order');
+    if (!sessionId || !orderId || !ready || sessionError) return;
+    setStep('paying');
+    localStorage.setItem(PENDING_KEY, JSON.stringify({ orderId, kioskId: null, at: Date.now() }));
+    let tries = 0;
+    const go = async () => {
+      const Cashfree = (window as any).Cashfree;
+      if (typeof Cashfree !== 'function') {
+        if (tries++ < 20) { window.setTimeout(go, 250); return; }
+        flash('Payment could not load. Please tap Pay in the chat again.');
+        setStep('home');
+        return;
+      }
+      try {
+        await Cashfree({ mode: 'production' }).checkout({ paymentSessionId: sessionId, redirectTarget: '_self' });
+      } catch {
+        flash('Payment could not start. Please tap Pay in the chat again.');
+        setStep('home');
+      }
+    };
+    go();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, sessionError]);
+
   /* ── Back from Cashfree: /tg?order_id=… ── */
   useEffect(() => {
     const orderId = new URLSearchParams(window.location.search).get('order_id');
@@ -439,7 +467,15 @@ export const TgApp: React.FC = () => {
         )}
 
         {/* ── UPLOAD + OPTIONS ── */}
-        {ready && !sessionError && (step === 'uploading' || step === 'options' || step === 'paying') && (
+        {ready && !sessionError && step === 'paying' && files.length === 0 && (
+          <motion.main key="chatpay" {...enter} className="flex min-h-[70dvh] flex-col items-center justify-center gap-3 px-6 text-center">
+            <span className="tg-pulse flex size-[72px] items-center justify-center rounded-[22px] bg-brand-soft text-brand-text"><ShieldCheck className="size-8" /></span>
+            <h1 className="text-[24px] font-semibold tracking-tight">Opening secure payment</h1>
+            <p className="text-[15px] text-ink-2">UPI or card, secured by Cashfree.</p>
+          </motion.main>
+        )}
+
+        {ready && !sessionError && (step === 'uploading' || step === 'options' || (step === 'paying' && files.length > 0)) && (
           <motion.main key="flow" {...enter} className="px-4 pb-6">
             <div className="pb-1 pt-1">
               <h1 className="text-[30px] font-semibold leading-[1.1] tracking-[-0.03em]">{step === 'uploading' ? 'Preparing your files' : 'Print options'}</h1>

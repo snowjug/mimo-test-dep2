@@ -76,9 +76,9 @@ async function ensureBotSetup({ webhookUrl, secretToken }) {
     axios.post(`https://api.telegram.org/bot${token}/${method}`, body, { timeout: 8000 }).catch((err) => {
       console.error(`[TELEGRAM] ${method} failed:`, err.response?.data?.description || err.code || "error");
     });
-  await call("setWebhook", { url: webhookUrl, secret_token: secretToken, allowed_updates: ["message"], drop_pending_updates: false });
+  await call("setWebhook", { url: webhookUrl, secret_token: secretToken, allowed_updates: ["message", "callback_query"], drop_pending_updates: false });
   await call("setChatMenuButton", { menu_button: { type: "web_app", text: "Print", web_app: { url: MINI_APP_URL } } });
-  await call("setMyCommands", { commands: [{ command: "start", description: "Print a file" }, { command: "help", description: "How MIMO works" }] });
+  await call("setMyCommands", { commands: [{ command: "start", description: "Print a file" }, { command: "print", description: "Open the Print app" }, { command: "help", description: "How MIMO works" }] });
   await call("setMyShortDescription", { short_description: "Print from your phone at any MIMO machine. Upload, pay, get a 4-digit code." });
   await call("setMyDescription", { description: "MIMO prints your documents and photos at self-service machines on campus.\n\nUpload a file, pick black & white or colour and the machine, pay with UPI, and type the 4-digit code on the machine to collect your pages." });
   console.log("[TELEGRAM] bot setup done");

@@ -68,11 +68,22 @@ const postTelegramSession = async (req, res) => {
   }
 };
 
+const chat = require("../services/telegramChat.service");
+
 const WELCOME = (name) =>
   `👋 Hi ${tg.escapeHtml(name)}! Welcome to <b>MIMO</b>.\n\n` +
-  `Print from your phone in under a minute:\n` +
-  `1️⃣ Upload your file\n2️⃣ Pick B&amp;W or colour and the machine\n3️⃣ Pay and get your 4-digit code\n4️⃣ Type the code on the MIMO machine and collect your pages\n\n` +
-  `Tap <b>Print now</b> to start.`;
+  `Two ways to print:\n` +
+  `📎 <b>Send a file right here</b> in this chat (PDF, photo, Word, PowerPoint). I'll show the price and options as buttons.\n` +
+  `🖨️ Or tap <b>Print now</b> to open the MIMO app.\n\n` +
+  `Pay with UPI, get your 4-digit code, and type it on the MIMO machine to collect your pages.`;
+
+const HELP =
+  "<b>How to print</b>\n\n" +
+  "1. Send your file here, or tap <b>Print now</b>.\n" +
+  "2. Pick black &amp; white or colour, sides, copies and the machine. Add a coupon if you have one.\n" +
+  "3. Pay with UPI or card. Your 4-digit code arrives in this chat.\n" +
+  "4. Type the code on the MIMO machine and collect your pages.\n\n" +
+  "Need help? Reply here and our team will get back to you.";
 
 const postTelegramWebhook = async (req, res) => {
   const expected = webhookSecret();
@@ -80,30 +91,36 @@ const postTelegramWebhook = async (req, res) => {
   if (!expected || got.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(got), Buffer.from(expected))) {
     return res.sendStatus(401);
   }
-  // Always 200 quickly so Telegram never retries a delivered update.
-  res.sendStatus(200);
+  // Handle the update fully BEFORE answering: on Cloud Run, work left running after the response is sent can be
+  // paused, which would cut a file download or an order off half-way. Errors are logged and still answered 200,
+  // so Telegram never retries (and repeats) an update.
   try {
-    const msg = req.body && (req.body.message || req.body.edited_message);
-    if (!msg || !msg.chat || msg.chat.type !== "private") return;
-    const chatId = msg.chat.id;
-    const text = (msg.text || "").trim();
-    const name = (msg.from && msg.from.first_name) || "there";
-    if (text.startsWith("/start") || text.startsWith("/print")) {
-      await tg.sendTelegramMessage(chatId, WELCOME(name), tg.printNowKeyboard());
-    } else if (text.startsWith("/help")) {
-      await tg.sendTelegramMessage(
-        chatId,
-        "Tap <b>Print now</b>, upload your file, choose your options and pay. You get a 4-digit code here and in the app. Type it on any MIMO machine to print.\n\nNeed help? Reply here and our team will get back to you.",
-        tg.printNowKeyboard(),
-      );
-    } else if (msg.document || msg.photo) {
-      await tg.sendTelegramMessage(chatId, "📄 Got it! To print, open the MIMO app below and upload your file there: you'll see the price and pick the machine.", tg.printNowKeyboard("📤  Upload in MIMO"));
+    const body = req.body || {};
+    if (body.callback_query) {
+      if (body.callback_query.message?.chat?.type === "private") await chat.handleCallback(db, body.callback_query);
     } else {
-      await tg.sendTelegramMessage(chatId, "Tap <b>Print now</b> to print a file. 🖨️", tg.printNowKeyboard());
+      const msg = body.message;
+      if (msg && msg.chat && msg.chat.type === "private" && msg.from) {
+        const chatId = msg.chat.id;
+        const text = (msg.text || "").trim();
+        const name = msg.from.first_name || "there";
+        if (msg.document || (Array.isArray(msg.photo) && msg.photo.length)) {
+          await chat.handleFile(db, msg);
+        } else if (text.startsWith("/start") || text.startsWith("/print")) {
+          await tg.sendTelegramMessage(chatId, WELCOME(name), tg.printNowKeyboard());
+        } else if (text.startsWith("/help")) {
+          await tg.sendTelegramMessage(chatId, HELP, tg.printNowKeyboard());
+        } else if (text && (await chat.handleText(db, msg))) {
+          // consumed (coupon code)
+        } else {
+          await tg.sendTelegramMessage(chatId, "Send me a file to print, or tap <b>Print now</b>. 🖨️", tg.printNowKeyboard());
+        }
+      }
     }
   } catch (err) {
     console.error("[TELEGRAM] webhook handling failed:", err.message);
   }
+  res.sendStatus(200);
 };
 
 // Configure the bot once per instance (webhook, menu button, commands). Fire-and-forget; never blocks requests.
