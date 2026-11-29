@@ -5,6 +5,9 @@ export interface AdminUserItem {
   mobileNumber: string;
   googleUser: boolean;
   isGuest: boolean;
+  /** Where the customer came from (backend /admin/users). */
+  channel?: 'website' | 'whatsapp' | 'telegram';
+  telegramUsername?: string | null;
   mimoCoins?: {
     balance: number;
     totalEarned: number;
@@ -27,6 +30,7 @@ export interface AdminUserMetrics {
   conversionRate: number;
   avgRevenuePerUser: number;
   totalRevenue: number;
+  channels?: { website: number; whatsapp: number; telegram: number };
 }
 
 export interface AdminUsersResponse {

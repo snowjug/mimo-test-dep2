@@ -1,4 +1,26 @@
 import React, { useEffect, useState, useMemo } from 'react';
+import { siTelegram, siWhatsapp } from 'simple-icons';
+
+type Channel = 'website' | 'whatsapp' | 'telegram';
+const CHANNEL_META: Record<'whatsapp' | 'telegram', { label: string; icon: { path: string; hex: string } }> = {
+  whatsapp: { label: 'WhatsApp', icon: siWhatsapp },
+  telegram: { label: 'Telegram', icon: siTelegram },
+};
+
+/** Official brand mark (Simple Icons) for customers who came from WhatsApp or Telegram; website customers get none. */
+const ChannelBadge: React.FC<{ channel?: Channel; telegramUsername?: string | null; withLabel?: boolean }> = ({ channel, telegramUsername, withLabel }) => {
+  if (!channel || channel === 'website') return null;
+  const meta = CHANNEL_META[channel];
+  const title = channel === 'telegram' && telegramUsername ? `Telegram @${telegramUsername}` : `Came from ${meta.label}`;
+  return (
+    <span title={title} aria-label={title} className="inline-flex shrink-0 items-center gap-1 align-middle">
+      <svg role="img" viewBox="0 0 24 24" width={withLabel ? 14 : 13} height={withLabel ? 14 : 13} fill={`#${meta.icon.hex}`} aria-hidden="true">
+        <path d={meta.icon.path} />
+      </svg>
+      {withLabel && <span className="text-[11px] font-bold" style={{ color: `#${meta.icon.hex}` }}>{channel === 'telegram' && telegramUsername ? `@${telegramUsername}` : meta.label}</span>}
+    </span>
+  );
+};
 import {
   Users,
   UserCheck,
@@ -35,6 +57,7 @@ export const UsersPage: React.FC = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
   const [filterType, setFilterType] = useState<'ALL' | 'PAYING' | 'FREE' | 'GUEST' | 'REGISTERED'>('ALL');
+  const [channelFilter, setChannelFilter] = useState<'ALL' | Channel>('ALL');
   const [selectedUser, setSelectedUser] = useState<AdminUserItem | null>(null);
   const [sortBy, setSortBy] = useState<'spend' | 'orders' | 'date'>('spend');
 
@@ -70,6 +93,9 @@ export const UsersPage: React.FC = () => {
       );
     }
 
+    if (channelFilter !== 'ALL') {
+      list = list.filter((u) => (u.channel || 'website') === channelFilter);
+    }
     if (filterType === 'PAYING') {
       list = list.filter((u) => u.isPayingCustomer);
     } else if (filterType === 'FREE') {
@@ -89,7 +115,7 @@ export const UsersPage: React.FC = () => {
     }
 
     return list;
-  }, [users, search, filterType, sortBy]);
+  }, [users, search, filterType, channelFilter, sortBy]);
 
   const handleExportPdf = () => {
     if (filteredUsers.length > 0) {
@@ -249,6 +275,27 @@ export const UsersPage: React.FC = () => {
               ))}
             </div>
 
+            {/* Source filter: where the customer came from */}
+            <div className="flex items-center p-1 rounded-xl bg-[var(--surface-2)] border border-[var(--border)]">
+              {(['ALL', 'website', 'whatsapp', 'telegram'] as const).map((ch) => {
+                const count = ch === 'ALL' ? users.length : users.filter((u) => (u.channel || 'website') === ch).length;
+                return (
+                  <button
+                    key={ch}
+                    type="button"
+                    onClick={() => setChannelFilter(ch)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                      channelFilter === ch ? 'bg-[var(--surface)] text-[var(--primary)] shadow-xs' : 'text-[var(--text-3)] hover:text-[var(--text-1)]'
+                    }`}
+                  >
+                    {(ch === 'whatsapp' || ch === 'telegram') && <ChannelBadge channel={ch} />}
+                    {ch === 'ALL' ? 'All sources' : ch === 'website' ? 'Website' : ch === 'whatsapp' ? 'WhatsApp' : 'Telegram'}
+                    <span className="font-semibold text-[var(--text-3)]">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+
             {/* Sort Dropdown */}
             <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-xs text-[var(--text-2)] font-semibold">
               <ArrowUpDown size={13} />
@@ -307,8 +354,9 @@ export const UsersPage: React.FC = () => {
                           {u.username.slice(0, 2).toUpperCase()}
                         </div>
                         <div>
-                          <p className="font-bold text-[var(--text-1)] group-hover:text-[var(--primary)] transition-colors">
+                          <p className="flex items-center gap-1.5 font-bold text-[var(--text-1)] group-hover:text-[var(--primary)] transition-colors">
                             {u.username}
+                            <ChannelBadge channel={u.channel} telegramUsername={u.telegramUsername} />
                           </p>
                           <p className="text-[11px] text-[var(--text-3)] truncate max-w-[180px]">
                             {u.email}
@@ -381,6 +429,7 @@ export const UsersPage: React.FC = () => {
                 </div>
                 <div>
                   <h3 className="font-bold text-base text-[var(--text-1)]">{selectedUser.username}</h3>
+                  <ChannelBadge channel={selectedUser.channel} telegramUsername={selectedUser.telegramUsername} withLabel />
                   <p className="text-xs text-[var(--text-3)]">{selectedUser.email}</p>
                 </div>
               </div>
