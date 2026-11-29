@@ -15,7 +15,7 @@ export function DirectSuccess() {
   }, []);
 
   const destination =
-    kioskId === "CV-001" ? "CV B&W - Reva Boys Hostel" : kioskId === "SV-002" ? "SV Color and B&W - Reva Girls Hostel" : kioskId;
+    kioskId === "CV-001" ? "CV B&W - Reva Boys Hostel" : kioskId === "SV-002" ? "SV Color and B&W - Reva Girls Hostel" : kioskId === "SV-003" ? "MIMO 3.0 - Colour and B&W" : kioskId;
 
   return (
     <div className="min-h-[100dvh] px-4 pt-[max(24px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))]">

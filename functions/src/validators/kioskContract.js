@@ -27,7 +27,7 @@ const VALID_KIOSK_STATUSES = new Set([
   PRINT_JOB_STATUS.REFUNDED
 ]);
 
-const VALID_KIOSK_IDS = new Set(["SV-002", "CV-001"]);
+const VALID_KIOSK_IDS = new Set(["SV-002", "CV-001", "SV-003"]);
 
 // ================= 2. STATE MACHINE TRANSITION RULES =================
 // Maps a current status to the set of valid next statuses

@@ -9,7 +9,7 @@ const R = require("../src/services/machineRegistry.service");
 test("with no machines collection seeded, the defaults (today's CV-001/SV-002) are returned unchanged", async () => {
   const fake = createFakeFirestore({});
   const machines = await R.loadMachinesMap(fake.db);
-  assert.deepStrictEqual([...machines.keys()].sort(), ["CV-001", "SV-002"]);
+  assert.deepStrictEqual([...machines.keys()].sort(), ["CV-001", "SV-002", "SV-003"]);
   assert.strictEqual(machines.get("CV-001").name, "MIMO 1.0");
   assert.strictEqual(machines.get("CV-001").shortLabel, "M1");
   assert.strictEqual(machines.get("SV-002").shortLabel, "M2");
@@ -27,14 +27,14 @@ test("a real machines/{id} doc overrides the default for that id, without affect
 test("a brand new machine (e.g. CV-003) seeded only in Firestore appears alongside the defaults", async () => {
   const fake = createFakeFirestore({ machines: { "CV-003": { name: "MIMO 3.0", type: "bw", templateId: "mimo-1.0-standard", locationId: "jain-main-block", status: "PROVISIONING" } } });
   const machines = await R.loadMachinesMap(fake.db);
-  assert.deepStrictEqual([...machines.keys()].sort(), ["CV-001", "CV-003", "SV-002"]);
+  assert.deepStrictEqual([...machines.keys()].sort(), ["CV-001", "CV-003", "SV-002", "SV-003"]);
   assert.strictEqual(machines.get("CV-003").status, "PROVISIONING");
 });
 
 test("an unreadable machines collection falls back to defaults instead of throwing", async () => {
   const brokenDb = { collection: () => ({ get: async () => { throw new Error("permission denied"); } }) };
   const machines = await R.loadMachinesMap(brokenDb);
-  assert.deepStrictEqual([...machines.keys()].sort(), ["CV-001", "SV-002"]);
+  assert.deepStrictEqual([...machines.keys()].sort(), ["CV-001", "SV-002", "SV-003"]);
 });
 
 test("templates, locations and campuses all merge the same way", async () => {

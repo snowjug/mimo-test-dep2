@@ -87,7 +87,7 @@ describe("summarize / series / breakdowns", () => {
 
   it("always lists both real machines, with revenue attributed through the order's job", () => {
     const b = A.breakdowns({ orders, jobs }, range);
-    assert.deepStrictEqual(b.byKiosk.map((k) => k.kioskId), ["CV-001", "SV-002"]);
+    assert.deepStrictEqual(b.byKiosk.map((k) => k.kioskId), ["CV-001", "SV-002", "SV-003"]);
     assert.strictEqual(b.byKiosk[0].revenue, 50);
     assert.strictEqual(b.byKiosk[1].revenue, 20);
     assert.strictEqual(b.byKiosk[1].failed, 1);
@@ -98,7 +98,7 @@ describe("summarize / series / breakdowns", () => {
 
   it("shows zero rows (not fake data) for an empty window", () => {
     const b = A.breakdowns({ orders: [], jobs: [] }, range);
-    assert.strictEqual(b.byKiosk.length, 2);
+    assert.strictEqual(b.byKiosk.length, 3);
     assert.ok(b.byKiosk.every((k) => k.revenue === 0 && k.jobs === 0));
     const s = A.summarize({ orders: [], jobs: [] });
     assert.strictEqual(s.successRate, null, "no finished jobs -> no success rate (not an invented 99.4%)");

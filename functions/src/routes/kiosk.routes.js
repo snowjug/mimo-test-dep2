@@ -448,7 +448,7 @@ function createKioskRouter(dependencies) {
             : (Number.isFinite(Number(tonerLevel)) && Number(tonerLevel) <= 0);
 
           if (isPaperOut || isSupplyOut) {
-            const machineLabel = kioskId === "CV-001" ? "MIMO 1.0" : (kioskId === "SV-002" ? "MIMO 2.0" : kioskId);
+            const machineLabel = kioskId === "CV-001" ? "MIMO 1.0" : (kioskId === "SV-002" ? "MIMO 2.0" : (kioskId === "SV-003" ? "MIMO 3.0" : kioskId));
             const altMachine = kioskId === "CV-001" ? "MIMO 2.0" : "MIMO 1.0";
             const problem = isPaperOut ? "Paper is not in" : (isColor ? "Colour ink is exhausted in" : "Toner is exhausted in");
 

@@ -304,7 +304,7 @@ export function UserProfile() {
                 />
               ) : (
                 printHistory.map((job) => {
-                  const printer = job.kioskId === "CV-001" ? "MIMO 1.0" : job.kioskId === "SV-002" ? "MIMO 2.0" : job.kioskId;
+                  const printer = job.kioskId === "CV-001" ? "MIMO 1.0" : job.kioskId === "SV-002" ? "MIMO 2.0" : job.kioskId === "SV-003" ? "MIMO 3.0" : job.kioskId;
                   const isExpanded = expandedJobId === job.id;
 
                   // Parse date & time safely

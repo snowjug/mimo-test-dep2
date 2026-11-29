@@ -22,7 +22,7 @@ test("getAdminKiosks with no registry seeded returns exactly CV-001 and SV-002 w
   const res = await kiosks();
   assert.strictEqual(res.code, 200);
   const byId = Object.fromEntries(res.body.kiosks.map((k) => [k.kioskId, k]));
-  assert.deepStrictEqual(Object.keys(byId).sort(), ["CV-001", "SV-002"]);
+  assert.deepStrictEqual(Object.keys(byId).sort(), ["CV-001", "SV-002", "SV-003"]);
   assert.strictEqual(byId["CV-001"].name, "MIMO 1.0");
   assert.strictEqual(byId["CV-001"].shortLabel, "M1");
   assert.strictEqual(byId["CV-001"].lifecycleStatus, "ACTIVE");
@@ -38,7 +38,7 @@ test("getAdminKiosks picks up a registry-only third machine alongside the defaul
   });
   const res = await kiosks();
   const byId = Object.fromEntries(res.body.kiosks.map((k) => [k.kioskId, k]));
-  assert.deepStrictEqual(Object.keys(byId).sort(), ["CV-001", "CV-003", "SV-002"]);
+  assert.deepStrictEqual(Object.keys(byId).sort(), ["CV-001", "CV-003", "SV-002", "SV-003"]);
   assert.strictEqual(byId["CV-003"].shortLabel, "M3");
   assert.strictEqual(byId["CV-003"].locationName, "Jain University");
   assert.strictEqual(byId["CV-003"].liveState, "AVAILABLE");

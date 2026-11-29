@@ -13,6 +13,7 @@ interface ApiMachine { machineId: string; displayName: string; capabilities: { c
 const FALLBACK_PRINTERS: SelectablePrinter[] = [
   { id: "CV-001", name: "MIMO 1.0", detail: "Black and white" },
   { id: "SV-002", name: "MIMO 2.0", detail: "Black and white or colour" },
+  { id: "SV-003", name: "MIMO 3.0", detail: "Black and white or colour" },
 ];
 
 export function TextEditor() {

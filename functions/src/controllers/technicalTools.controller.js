@@ -334,7 +334,7 @@ const postMaintenanceTicket = async (req, res) => {
     const ticketSeq = (countSnap.data().count || 0) + 1001;
     const ticketNumber = `TICK-${ticketSeq}`;
 
-    const kioskName = kioskId === "CV-001" ? "MIMO 1.0 (CV Raman Block)" : kioskId === "SV-002" ? "MIMO 2.0 (Central Library)" : `Kiosk ${kioskId}`;
+    const kioskName = kioskId === "CV-001" ? "MIMO 1.0 (CV Raman Block)" : kioskId === "SV-002" ? "MIMO 2.0 (Central Library)" : kioskId === "SV-003" ? "MIMO 3.0" : `Kiosk ${kioskId}`;
 
     const newTicket = {
       ticketNumber,

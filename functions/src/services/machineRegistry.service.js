@@ -36,6 +36,16 @@ const DEFAULT_MACHINES = {
     status: "ACTIVE",
     capabilities: { colour: true, color: true, duplex: true, paperSizes: ["A4"] },
   },
+  "SV-003": {
+    name: "MIMO 3.0",
+    type: "color",
+    description: "Colour + black & white",
+    shortLabel: "M3",
+    templateId: "mimo-3.0-standard",
+    locationId: null,
+    status: "ACTIVE",
+    capabilities: { colour: true, color: true, duplex: true, paperSizes: ["A4"] },
+  },
 };
 
 const DEFAULT_TEMPLATES = {
@@ -45,6 +55,10 @@ const DEFAULT_TEMPLATES = {
   },
   "mimo-2.0-standard": {
     name: "MIMO 2.0 Standard",
+    capabilities: { colour: true, color: true, duplex: true, paperSizes: ["A4"] },
+  },
+  "mimo-3.0-standard": {
+    name: "MIMO 3.0 Standard",
     capabilities: { colour: true, color: true, duplex: true, paperSizes: ["A4"] },
   },
 };

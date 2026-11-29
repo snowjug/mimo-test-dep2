@@ -394,7 +394,8 @@ export function Payment() {
   }
 
   const printerName =
-    printOptions.directKioskId === "SV-002" || printOptions.directKioskId?.startsWith("SV-002") ? "MIMO 2.0" : "MIMO 1.0";
+    printOptions.directKioskId?.startsWith("SV-003") ? "MIMO 3.0"
+      : printOptions.directKioskId === "SV-002" || printOptions.directKioskId?.startsWith("SV-002") ? "MIMO 2.0" : "MIMO 1.0";
   const itemCopies = printOptions?.copies || 1;
 
   return (

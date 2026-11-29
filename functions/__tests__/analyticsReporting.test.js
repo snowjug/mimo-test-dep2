@@ -108,8 +108,8 @@ describe("getAnalytics reporting block", () => {
 describe("registry-driven machine rows", () => {
   it("without a registry, byKiosk is seeded from KNOWN_KIOSKS exactly as before", async () => {
     const out = await A.getAnalytics(fakeDb(data), Timestamp, range, { compare: false });
-    assert.deepStrictEqual(out.byKiosk.map((k) => k.kioskId), ["CV-001", "SV-002"]);
-    assert.deepStrictEqual(out.byKiosk.map((k) => [k.completed, k.failed]), [[1, 1], [0, 2]]);
+    assert.deepStrictEqual(out.byKiosk.map((k) => k.kioskId), ["CV-001", "SV-002", "SV-003"]);
+    assert.deepStrictEqual(out.byKiosk.map((k) => [k.completed, k.failed]), [[1, 1], [0, 2], [0, 0]]);
   });
 
   it("with the defaulted registry the rows match the legacy ones apart from the added fields", async () => {

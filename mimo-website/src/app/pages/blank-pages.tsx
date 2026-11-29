@@ -119,6 +119,7 @@ export function BlankPages() {
           <div role="radiogroup" aria-label="Printer">
             <ChoiceRow label="MIMO 1.0" detail="Black and white" selected={directKioskId === "CV-001"} onSelect={() => setDirectKioskId("CV-001")} />
             <ChoiceRow label="MIMO 2.0" detail="Black and white or colour" selected={directKioskId === "SV-002"} onSelect={() => setDirectKioskId("SV-002")} />
+            <ChoiceRow label="MIMO 3.0" detail="Black and white or colour" selected={directKioskId === "SV-003"} onSelect={() => setDirectKioskId("SV-003")} />
           </div>
         </Group>
 

@@ -19,6 +19,7 @@ const { cachedValue } = require("../utils/scanCache");
 const KNOWN_KIOSKS = {
   "CV-001": { name: "MIMO 1.0", type: "bw", description: "Black & white" },
   "SV-002": { name: "MIMO 2.0", type: "color", description: "Colour + black & white" },
+  "SV-003": { name: "MIMO 3.0", type: "color", description: "Colour + black & white" },
 };
 const KIOSK_ID_PATTERN = /^[A-Z]{2}-\d{3}$/;
 
