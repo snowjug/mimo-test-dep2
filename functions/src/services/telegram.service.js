@@ -63,3 +63,25 @@ const printNowKeyboard = (label = "🖨️  Print now") => ({
 });
 
 module.exports = { verifyInitData, sendTelegramMessage, escapeHtml, printNowKeyboard, MINI_APP_URL };
+
+// One-time-per-instance bot setup, so nobody has to run Bot API calls by hand: webhook (with the secret header),
+// the "Print" menu button that opens the Mini App, the command list and the bot's description. Idempotent;
+// skipped when the token secret is not set (e.g. tests, local runs).
+let setupStarted = false;
+async function ensureBotSetup({ webhookUrl, secretToken }) {
+  const token = botToken();
+  if (!token || setupStarted || process.env.NODE_ENV === "test") return;
+  setupStarted = true;
+  const call = (method, body) =>
+    axios.post(`https://api.telegram.org/bot${token}/${method}`, body, { timeout: 8000 }).catch((err) => {
+      console.error(`[TELEGRAM] ${method} failed:`, err.response?.data?.description || err.code || "error");
+    });
+  await call("setWebhook", { url: webhookUrl, secret_token: secretToken, allowed_updates: ["message"], drop_pending_updates: false });
+  await call("setChatMenuButton", { menu_button: { type: "web_app", text: "Print", web_app: { url: MINI_APP_URL } } });
+  await call("setMyCommands", { commands: [{ command: "start", description: "Print a file" }, { command: "help", description: "How MIMO works" }] });
+  await call("setMyShortDescription", { short_description: "Print from your phone at any MIMO machine. Upload, pay, get a 4-digit code." });
+  await call("setMyDescription", { description: "MIMO prints your documents and photos at self-service machines on campus.\n\nUpload a file, pick black & white or colour and the machine, pay with UPI, and type the 4-digit code on the machine to collect your pages." });
+  console.log("[TELEGRAM] bot setup done");
+}
+
+module.exports.ensureBotSetup = ensureBotSetup;

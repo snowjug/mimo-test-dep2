@@ -106,4 +106,9 @@ const postTelegramWebhook = async (req, res) => {
   }
 };
 
+// Configure the bot once per instance (webhook, menu button, commands). Fire-and-forget; never blocks requests.
+setImmediate(() => {
+  tg.ensureBotSetup({ webhookUrl: "https://api-upqxuj7evq-uc.a.run.app/telegram/webhook", secretToken: webhookSecret() }).catch(() => {});
+});
+
 module.exports = { postTelegramSession, postTelegramWebhook, webhookSecret };
