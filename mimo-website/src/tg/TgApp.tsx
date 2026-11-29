@@ -18,7 +18,7 @@ import {
    ──────────────────────────────────────────────────────────────────────────────────────────────── */
 
 const API_URL = import.meta.env.DEV ? (import.meta.env.VITE_API_URL || 'http://localhost:3000') : 'https://api-upqxuj7evq-uc.a.run.app';
-const TOKEN_KEY = 'mimo_tg_token';
+const SESSION_KEY = 'mimo_tg_token';
 const PENDING_KEY = 'mimo_tg_pending';
 const LAST_CODE_KEY = 'mimo_tg_last_code';
 const MAX_MB = 25;
@@ -26,7 +26,7 @@ const ACCEPT = '.pdf,.jpg,.jpeg,.png,.webp,.heic,.doc,.docx,.ppt,.pptx,.xls,.xls
 
 const api = axios.create({ baseURL: API_URL, timeout: 180000 });
 api.interceptors.request.use((c) => {
-  const t = localStorage.getItem(TOKEN_KEY);
+  const t = localStorage.getItem(SESSION_KEY);
   if (t) c.headers.Authorization = `Bearer ${t}`;
   return c;
 });
@@ -133,9 +133,9 @@ export const TgApp: React.FC = () => {
       try {
         if (inTelegram) {
           const r = await api.post('/telegram/session', { initData: tg.initData });
-          localStorage.setItem(TOKEN_KEY, r.data.jwtToken);
+          localStorage.setItem(SESSION_KEY, r.data.jwtToken);
           if (r.data.firstName) setFirstName(r.data.firstName);
-        } else if (!localStorage.getItem(TOKEN_KEY)) {
+        } else if (!localStorage.getItem(SESSION_KEY)) {
           setSessionError('Open MIMO from Telegram to print.');
         }
       } catch (e: any) {
