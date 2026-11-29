@@ -1,16 +1,20 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
-  ArrowRight, Check, ChevronLeft, Copy, FileText, Image as ImageIcon, Loader2, MapPin, Minus, Plus,
-  Printer, RotateCcw, ShieldCheck, Sparkles, Trash2, UploadCloud, Wifi, X,
+  ArrowUpRight, Check, Copy, FileText, Image as ImageIcon, Loader2, MapPin, Plus, Printer, RotateCcw,
+  ShieldCheck, TicketPercent, Trash2, UploadCloud, X,
 } from 'lucide-react';
+import {
+  ActionBar, ActionBarSpacer, ChoiceRow, Group, PrimaryButton, Row, Segmented, StatusPill, Stepper, TextButton, Wordmark, inputClass,
+} from '../app/components/mimo/ui';
 
 /* ────────────────────────────────────────────────────────────────────────────────────────────────
    MIMO Print — Telegram Mini App (printmimo.tech/tg)
-   Upload → options → pay (Cashfree) → 4-digit code. Reuses the website's backend endpoints; the
-   session comes from Telegram's signed launch data (POST /telegram/session), so there is no login.
-   Telegram's own MainButton / BackButton / haptics are used when present, with an in-page fallback.
+   Same features and design language as printmimo.tech: upload, per-file pages (all or a custom range),
+   B&W / colour, sides, copies, printer, promo code, Cashfree, 4-digit code. Session comes from Telegram's
+   signed launch data (POST /telegram/session), so there is no login. Telegram MainButton / BackButton /
+   haptics are used inside Telegram; an in-page ActionBar is the fallback.
    ──────────────────────────────────────────────────────────────────────────────────────────────── */
 
 const API_URL = import.meta.env.DEV ? (import.meta.env.VITE_API_URL || 'http://localhost:3000') : 'https://api-upqxuj7evq-uc.a.run.app';
@@ -37,18 +41,39 @@ const haptic = {
 };
 
 type Step = 'home' | 'uploading' | 'options' | 'paying' | 'verifying' | 'done' | 'failed';
-interface Machine { machineId: string; displayName: string; locationName: string | null; details: string | null; capabilities?: any; available: boolean; online: boolean; liveState?: string }
+interface Machine { machineId: string; displayName: string; locationName: string | null; details: string | null; capabilities?: any; available: boolean; online: boolean }
 interface Prices { bw: number; color: number; bwDuplex: number }
-interface UFile { id: string; file?: File; name: string; size: number; type: string; progress: number; status: 'uploading' | 'ready' | 'error'; jobId?: string; pages?: number; error?: string }
-interface Done { code: string; kioskId: string | null; colorMode: string }
+interface UFile { id: string; file?: File; name: string; size: number; type: string; progress: number; status: 'uploading' | 'ready' | 'error'; jobId?: string; pages?: number; error?: string; mode: 'all' | 'custom'; range: string }
+interface Done { code: string; kioskId: string | null }
 
-const inr = (n: number) => `₹${n.toFixed(2).replace(/\.00$/, '')}`;
-const mb = (b: number) => (b > 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+const inr = (n: number) => `₹${(Math.round(n * 100) / 100).toFixed(2).replace(/\.00$/, '')}`;
+const kb = (b: number) => (b > 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 const supportsColor = (m: Machine) => Boolean(m.capabilities?.colour || m.capabilities?.color);
-const machineName = (id: string | null, list: Machine[]) => list.find((m) => m.machineId === id)?.displayName || (id === 'CV-001' ? 'MIMO 1.0' : id === 'SV-002' ? 'MIMO 2.0' : id === 'SV-003' ? 'MIMO 3.0' : 'any MIMO machine');
+const fallbackName = (id: string | null) => (id === 'CV-001' ? 'MIMO 1.0' : id === 'SV-002' ? 'MIMO 2.0' : id === 'SV-003' ? 'MIMO 3.0' : 'any MIMO machine');
 const errText = (e: any, fallback: string) => (typeof e?.response?.data?.error === 'string' ? e.response.data.error : fallback);
 
-/* Animated number that rolls to its new value (price). */
+/** Pages a custom range selects, counted exactly like the backend (order.service.js): "1-3, 5" -> 4. 0 = invalid. */
+function countRange(range: string, total: number): number {
+  let count = 0;
+  for (const part of range.split(',')) {
+    const bits = part.split('-').map((x) => parseInt(x.trim(), 10));
+    if (bits.length === 1 && !isNaN(bits[0])) {
+      if (bits[0] >= 1 && bits[0] <= total) count += 1;
+    } else if (bits.length === 2 && !isNaN(bits[0]) && !isNaN(bits[1])) {
+      if (bits[0] >= 1 && bits[1] <= total && bits[0] <= bits[1]) count += bits[1] - bits[0] + 1;
+    }
+  }
+  return count;
+}
+const filePages = (f: UFile) => {
+  const total = f.pages || 1;
+  if (f.mode !== 'custom') return total;
+  const c = countRange(f.range, total);
+  return c > 0 ? c : total;
+};
+const rangeInvalid = (f: UFile) => f.mode === 'custom' && countRange(f.range, f.pages || 1) === 0;
+
+/* Price that rolls to its new value. */
 const Rolling: React.FC<{ value: number }> = ({ value }) => {
   const [shown, setShown] = useState(value);
   const from = useRef(value);
@@ -57,52 +82,35 @@ const Rolling: React.FC<{ value: number }> = ({ value }) => {
     const a = from.current;
     let raf = 0;
     const tick = (t: number) => {
-      const k = Math.min(1, (t - start) / 380);
-      const e = 1 - Math.pow(1 - k, 3);
-      setShown(a + (value - a) * e);
+      const k = Math.min(1, (t - start) / 420);
+      setShown(a + (value - a) * (1 - Math.pow(1 - k, 3)));
       if (k < 1) raf = requestAnimationFrame(tick);
       else from.current = value;
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [value]);
-  return <>{inr(Math.round(shown * 100) / 100)}</>;
+  return <>{inr(shown)}</>;
 };
 
-/* The MIMO machine printing a sheet — hero illustration (transform/opacity only). */
-const HeroPrinter: React.FC = () => (
-  <div className="t-hero-art" aria-hidden>
-    <div className="t-machine">
-      <div className="t-machine-screen"><span /><span /><span /></div>
-      <div className="t-machine-slot" />
-    </div>
-    <div className="t-sheet t-sheet--a"><i /><i /><i /><i /></div>
-    <div className="t-sheet t-sheet--b"><i /><i /><i /></div>
-    <span className="t-glow" />
-  </div>
-);
-
-/* Confetti burst for the code reveal. */
-const Burst: React.FC = () => (
-  <div className="t-burst" aria-hidden>
-    {Array.from({ length: 22 }).map((_, i) => (
-      <span key={i} style={{ '--a': `${(i / 22) * 360}deg`, '--d': `${70 + (i % 5) * 18}px`, '--c': ['#2F6BFF', '#12B76A', '#FFB020', '#E04F8B', '#22C3E6'][i % 5], '--t': `${(i % 4) * 40}ms` } as React.CSSProperties} />
-    ))}
-  </div>
-);
-
 export const TgApp: React.FC = () => {
+  const reduce = useReducedMotion();
   const [step, setStep] = useState<Step>('home');
   const [ready, setReady] = useState(false);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [firstName, setFirstName] = useState<string>(tg?.initDataUnsafe?.user?.first_name || '');
   const [machines, setMachines] = useState<Machine[]>([]);
+  const [machinesLoaded, setMachinesLoaded] = useState(false);
   const [prices, setPrices] = useState<Prices>({ bw: 2.8, color: 10, bwDuplex: 3.3 });
   const [files, setFiles] = useState<UFile[]>([]);
   const [colorMode, setColorMode] = useState<'bw' | 'color'>('bw');
   const [sides, setSides] = useState<'single' | 'double'>('single');
   const [copies, setCopies] = useState(1);
   const [kioskId, setKioskId] = useState<string | null>(null);
+  const [promoInput, setPromoInput] = useState('');
+  const [promo, setPromo] = useState<{ code: string; pct: number } | null>(null);
+  const [promoBusy, setPromoBusy] = useState(false);
+  const [promoError, setPromoError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [done, setDone] = useState<Done | null>(null);
   const [failMsg, setFailMsg] = useState('');
@@ -111,6 +119,7 @@ export const TgApp: React.FC = () => {
   const fileInput = useRef<HTMLInputElement>(null);
 
   const flash = useCallback((t: string) => { setToast(t); window.setTimeout(() => setToast(null), 3200); }, []);
+  const nameOf = (id: string | null) => machines.find((m) => m.machineId === id)?.displayName || fallbackName(id);
 
   /* ── Telegram chrome + session ── */
   useEffect(() => {
@@ -118,11 +127,7 @@ export const TgApp: React.FC = () => {
       tg.ready();
       tg.expand();
       try { tg.disableVerticalSwipes?.(); } catch { /* older clients */ }
-      const dark = tg.colorScheme === 'dark';
-      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-      try { tg.setHeaderColor?.(dark ? '#0B1220' : '#F4F6FA'); tg.setBackgroundColor?.(dark ? '#0B1220' : '#F4F6FA'); } catch { /* ignore */ }
-    } else if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
-      document.documentElement.dataset.theme = 'dark';
+      try { tg.setHeaderColor?.('#f3f4f6'); tg.setBackgroundColor?.('#f3f4f6'); tg.setBottomBarColor?.('#f3f4f6'); } catch { /* ignore */ }
     }
     (async () => {
       try {
@@ -139,10 +144,7 @@ export const TgApp: React.FC = () => {
         setReady(true);
       }
     })();
-    api.get('/api/machines').then((r) => {
-      const list: Machine[] = (r.data?.machines || []).filter((m: Machine) => m.available);
-      setMachines(list);
-    }).catch(() => {});
+    api.get('/api/machines').then((r) => setMachines((r.data?.machines || []).filter((m: Machine) => m.available))).catch(() => {}).finally(() => setMachinesLoaded(true));
     api.get('/api/settings').then((r) => {
       const d = r.data || {};
       setPrices({ bw: Number(d.pricePerPageBW) || 2.8, color: Number(d.pricePerPageColor) || 10, bwDuplex: Number(d.pricePerPageBWDuplex) || 3.3 });
@@ -159,7 +161,7 @@ export const TgApp: React.FC = () => {
     haptic.success();
   };
 
-  /* ── Coming back from Cashfree: /tg?order_id=… ── */
+  /* ── Back from Cashfree: /tg?order_id=… ── */
   useEffect(() => {
     const orderId = new URLSearchParams(window.location.search).get('order_id');
     if (!orderId || !ready || sessionError) return;
@@ -170,15 +172,10 @@ export const TgApp: React.FC = () => {
         try {
           const r = await api.get(`/verify-payment/${encodeURIComponent(orderId)}`);
           const s = String(r.data?.order_status || '').toUpperCase();
-          if (r.data?.printCode) {
-            finish({ code: r.data.printCode, kioskId: r.data.directKioskId || null, colorMode: 'bw' });
-            return;
-          }
+          if (r.data?.printCode) { finish({ code: r.data.printCode, kioskId: r.data.directKioskId || null }); return; }
           if (['FAILED', 'CANCELLED', 'TERMINATED', 'EXPIRED', 'USER_DROPPED'].includes(s) || (s === 'ACTIVE' && i >= 3)) {
-            setFailMsg('The payment was not completed. You were not charged. You can try again.');
-            setStep('failed');
-            haptic.error();
-            return;
+            setFailMsg('The payment was not completed, so you were not charged. You can try again.');
+            setStep('failed'); haptic.error(); return;
           }
         } catch { /* keep polling */ }
         await new Promise((r) => setTimeout(r, 2000));
@@ -191,7 +188,9 @@ export const TgApp: React.FC = () => {
 
   /* ── Upload ── */
   const readyFiles = files.filter((f) => f.status === 'ready');
-  const totalPages = readyFiles.reduce((a, f) => a + (f.pages || 1), 0);
+  const totalPages = readyFiles.reduce((a, f) => a + filePages(f), 0);
+  const anyUploading = files.some((f) => f.status === 'uploading');
+  const anyBadRange = readyFiles.some(rangeInvalid);
 
   const uploadOne = async (uf: UFile) => {
     const update = (p: Partial<UFile>) => setFiles((all) => all.map((x) => (x.id === uf.id ? { ...x, ...p } : x)));
@@ -211,7 +210,8 @@ export const TgApp: React.FC = () => {
       const { data: fin } = await api.post('/finalize-upload', { files: [{ clientUploadId: uf.id, name: file.name, url: u.fileUrl, type: file.type, size: file.size, pageCount: 1 }] });
       const f0 = (fin.files || [])[0];
       if (!f0?.jobId) throw new Error('Could not prepare this file');
-      update({ status: 'ready', progress: 100, jobId: f0.jobId, pages: f0.pageCount || 1, file: undefined });
+      const pages = f0.pageCount || 1;
+      update({ status: 'ready', progress: 100, jobId: f0.jobId, pages, range: `1-${pages}`, file: undefined });
     } catch (e: any) {
       update({ status: 'error', error: errText(e, e?.message || 'Upload failed') });
       haptic.error();
@@ -224,7 +224,7 @@ export const TgApp: React.FC = () => {
     const picked: UFile[] = [];
     for (const file of Array.from(list).slice(0, 10)) {
       if (file.size > MAX_MB * 1024 * 1024) { flash(`${file.name} is over ${MAX_MB} MB`); continue; }
-      picked.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, file, name: file.name, size: file.size, type: file.type, progress: 2, status: 'uploading' });
+      picked.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, file, name: file.name, size: file.size, type: file.type, progress: 2, status: 'uploading', mode: 'all', range: '' });
     }
     if (!picked.length) return;
     setFiles((all) => [...all, ...picked]);
@@ -232,42 +232,61 @@ export const TgApp: React.FC = () => {
     await Promise.all(picked.map(uploadOne));
   };
 
-  // Move on to options as soon as every upload has finished and at least one worked.
   useEffect(() => {
-    if (step === 'uploading' && files.length && files.every((f) => f.status !== 'uploading')) {
+    if (step === 'uploading' && files.length && !anyUploading) {
       if (files.some((f) => f.status === 'ready')) { setStep('options'); haptic.success(); }
     }
-  }, [files, step]);
+  }, [files, step, anyUploading]);
 
+  const updateFile = (id: string, p: Partial<UFile>) => setFiles((all) => all.map((x) => (x.id === id ? { ...x, ...p } : x)));
   const removeFile = (id: string) => { haptic.tap(); setFiles((all) => all.filter((f) => f.id !== id)); };
 
   /* ── Options / price ── */
   const usable = useMemo(() => machines.filter((m) => (colorMode === 'color' ? supportsColor(m) : true)), [machines, colorMode]);
   useEffect(() => {
     if (!usable.length) return;
-    if (!kioskId || !usable.some((m) => m.machineId === kioskId)) {
-      setKioskId((usable.find((m) => m.online) || usable[0]).machineId);
-    }
+    if (!kioskId || !usable.some((m) => m.machineId === kioskId)) setKioskId((usable.find((m) => m.online) || usable[0]).machineId);
   }, [usable, kioskId]);
   useEffect(() => { if (colorMode === 'color') setSides('single'); }, [colorMode]);
 
   const sheets = sides === 'double' ? Math.ceil(totalPages / 2) : totalPages;
   const rate = colorMode === 'color' ? prices.color : sides === 'double' ? prices.bwDuplex : prices.bw;
-  const amount = Math.round(sheets * copies * rate * 100) / 100;
+  const subtotal = Math.round(sheets * copies * rate * 100) / 100;
+  const discount = promo ? Math.round(subtotal * (promo.pct / 100) * 100) / 100 : 0;
+  const total = Math.max(0, Math.round((subtotal - discount) * 100) / 100);
+
+  const applyPromo = async () => {
+    const code = promoInput.trim().toUpperCase();
+    if (!code) return;
+    haptic.tap();
+    setPromoBusy(true); setPromoError(null);
+    try {
+      const { data } = await api.get(`/validate-coupon/${encodeURIComponent(code)}`);
+      const pct = Number(data?.discountPercentage) || 0;
+      if (pct <= 0) throw new Error('This code gives no discount');
+      setPromo({ code, pct }); setPromoInput(''); haptic.success();
+    } catch (e: any) {
+      setPromoError(errText(e, e?.message || 'Invalid promo code')); haptic.error();
+    } finally {
+      setPromoBusy(false);
+    }
+  };
 
   /* ── Pay ── */
   const pay = async () => {
-    if (!readyFiles.length || !kioskId || step === 'paying') return;
+    if (!readyFiles.length || !kioskId || step === 'paying' || anyBadRange) return;
     haptic.tap();
     setStep('paying');
     try {
+      const fileConfigs = Object.fromEntries(readyFiles.map((f) => [f.name, f.mode === 'custom' ? { pageSelection: 'custom', pageRange: f.range.replace(/\s+/g, '') } : { pageSelection: 'all', pageRange: `1-${f.pages}` }]));
       const { data } = await api.post('/create-order', {
         jobIds: readyFiles.map((f) => f.jobId),
-        printOptions: { colorMode, copies, doubleSided: sides, directKioskId: kioskId },
+        printOptions: { colorMode, copies, doubleSided: sides, directKioskId: kioskId, fileConfigs },
+        couponCode: promo?.code,
         returnTo: 'telegram',
         customerName: firstName || undefined,
       });
-      if (data.printCode) { finish({ code: data.printCode, kioskId, colorMode }); return; }
+      if (data.printCode) { finish({ code: data.printCode, kioskId }); return; }
       localStorage.setItem(PENDING_KEY, JSON.stringify({ orderId: data.orderId, kioskId, at: Date.now() }));
       const Cashfree = (window as any).Cashfree;
       if (typeof Cashfree !== 'function') throw new Error('Payment is still loading. Please tap Pay again.');
@@ -281,7 +300,7 @@ export const TgApp: React.FC = () => {
 
   const reset = () => {
     haptic.tap();
-    setFiles([]); setCopies(1); setSides('single'); setColorMode('bw'); setDone(null);
+    setFiles([]); setCopies(1); setSides('single'); setColorMode('bw'); setDone(null); setPromo(null); setPromoInput('');
     window.history.replaceState(null, '', '/tg');
     setStep('home');
   };
@@ -291,12 +310,13 @@ export const TgApp: React.FC = () => {
     if (sessionError) return null;
     if (step === 'home') return { text: 'Upload a file', onClick: () => fileInput.current?.click(), active: true };
     if (step === 'uploading') return { text: 'Preparing your file…', onClick: () => {}, active: false, progress: true };
-    if (step === 'options') return { text: amount > 0 ? `Pay ${inr(amount)}` : 'Get my code', onClick: pay, active: readyFiles.length > 0 && Boolean(kioskId) && !files.some((f) => f.status === 'uploading') };
+    if (step === 'options') return { text: total > 0 ? `Pay ${inr(total)}` : 'Get my code', onClick: pay, active: readyFiles.length > 0 && Boolean(kioskId) && !anyUploading && !anyBadRange };
     if (step === 'paying') return { text: 'Opening payment…', onClick: () => {}, active: false, progress: true };
-    if (step === 'done' || step === 'failed') return { text: step === 'done' ? 'Print another file' : 'Try again', onClick: step === 'done' ? reset : () => { window.history.replaceState(null, '', '/tg'); setStep(readyFiles.length ? 'options' : 'home'); }, active: true };
+    if (step === 'done') return { text: 'Print another file', onClick: reset, active: true };
+    if (step === 'failed') return { text: 'Try again', onClick: () => { window.history.replaceState(null, '', '/tg'); setStep(readyFiles.length ? 'options' : 'home'); }, active: true };
     return null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, amount, readyFiles.length, kioskId, files, sessionError]);
+  }, [step, total, readyFiles.length, kioskId, anyUploading, anyBadRange, sessionError]);
 
   const primaryRef = useRef(primary);
   primaryRef.current = primary;
@@ -311,7 +331,7 @@ export const TgApp: React.FC = () => {
     if (!inTelegram) return;
     const btn = tg.MainButton;
     if (!primary) { btn.hide(); return; }
-    btn.setParams({ text: primary.text, color: '#2F6BFF', text_color: '#FFFFFF', is_active: primary.active, is_visible: true });
+    btn.setParams({ text: primary.text, color: '#093765', text_color: '#FFFFFF', is_active: primary.active, is_visible: true });
     if ((primary as any).progress) btn.showProgress(false); else btn.hideProgress();
   }, [primary]);
 
@@ -319,7 +339,7 @@ export const TgApp: React.FC = () => {
   useEffect(() => {
     if (!inTelegram) return;
     const bb = tg.BackButton;
-    const handler = () => { haptic.tap(); setStep('home'); setFiles([]); };
+    const handler = () => { haptic.tap(); setStep('home'); setFiles([]); setPromo(null); };
     if (canGoBack) { bb.show(); bb.onClick(handler); } else bb.hide();
     return () => bb.offClick(handler);
   }, [canGoBack]);
@@ -331,236 +351,296 @@ export const TgApp: React.FC = () => {
   };
 
   /* ───────────────────────────── render ───────────────────────────── */
-  const greeting = firstName ? `Hi ${firstName}` : 'Hi there';
-  const page = { initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -10 }, transition: { duration: 0.28, ease: [0.16, 1, 0.3, 1] } } as const;
+  const enter = reduce ? {} : { initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -8 }, transition: { duration: 0.3, ease: [0.16, 1, 0.3, 1] } };
+  const onlineCount = machines.filter((m) => m.online).length;
 
   return (
-    <div className="t-app">
+    <div className="tg-shell mx-auto min-h-[100dvh] w-full max-w-[440px] bg-canvas text-ink">
       <input ref={fileInput} type="file" accept={ACCEPT} multiple hidden onChange={(e) => { onPick(e.target.files); e.target.value = ''; }} />
 
-      <header className="t-top">
-        <div className="t-brand"><span className="t-logo">M</span><span>MIMO</span></div>
-        {!inTelegram && canGoBack && <button className="t-icon-btn" onClick={() => setStep('home')} aria-label="Back"><ChevronLeft size={20} /></button>}
+      <header className="flex h-14 items-center justify-between px-4">
+        <Wordmark className="text-[24px]" />
+        {ready && !sessionError && step === 'home' && (
+          <StatusPill tone={onlineCount ? 'success' : 'neutral'}>{machinesLoaded ? `${onlineCount} machine${onlineCount === 1 ? '' : 's'} ready` : 'Checking…'}</StatusPill>
+        )}
+        {!inTelegram && canGoBack && <TextButton onClick={() => { setStep('home'); setFiles([]); }}>Start over</TextButton>}
       </header>
 
       <AnimatePresence mode="wait">
         {!ready && (
-          <motion.div key="boot" {...page} className="t-center"><Loader2 className="t-spin" size={28} /></motion.div>
+          <motion.div key="boot" {...enter} className="flex min-h-[70dvh] items-center justify-center"><Loader2 className="size-7 animate-spin text-brand-text" /></motion.div>
         )}
 
         {ready && sessionError && (
-          <motion.div key="err" {...page} className="t-center t-pad">
-            <div className="t-state-icon t-state-icon--warn"><ShieldCheck size={28} /></div>
-            <h2 className="t-h2">Open MIMO in Telegram</h2>
-            <p className="t-muted">{sessionError}</p>
-            <a className="t-btn t-btn--primary" href="https://t.me/MimoPrint_bot">Open @MimoPrint_bot</a>
-          </motion.div>
-        )}
-
-        {ready && !sessionError && step === 'home' && (
-          <motion.main key="home" {...page} className="t-pad t-stack">
-            <section className="t-hero">
-              <div className="t-hero-copy">
-                <p className="t-eyebrow">{greeting} 👋</p>
-                <h1 className="t-h1">Print anything.<br /><span>Pick it up in seconds.</span></h1>
-              </div>
-              <HeroPrinter />
-            </section>
-
-            <button className="t-drop" onClick={() => { haptic.tap(); fileInput.current?.click(); }}>
-              <span className="t-drop-icon"><UploadCloud size={26} /></span>
-              <span className="t-drop-text">
-                <b>Upload files</b>
-                <small>PDF, photos, Word, PowerPoint · up to {MAX_MB} MB</small>
-              </span>
-              <ArrowRight size={20} className="t-drop-arrow" />
-            </button>
-
-            <ol className="t-steps">
-              {['Upload', 'Choose', 'Pay', 'Type code'].map((s, i) => (
-                <li key={s}><span>{i + 1}</span>{s}</li>
-              ))}
-            </ol>
-
-            {lastCode && (
-              <section className="t-card t-last">
-                <div>
-                  <p className="t-label">Your last code</p>
-                  <p className="t-last-code">{lastCode.code}</p>
-                </div>
-                <p className="t-muted t-small">Type it on {machineName(lastCode.kioskId, machines)}</p>
-              </section>
-            )}
-
-            <section>
-              <div className="t-section-head"><h3>Machines near you</h3><span className="t-live"><i />Live</span></div>
-              <div className="t-machines">
-                {machines.length === 0 && <div className="t-card t-skel" />}
-                {machines.map((m) => (
-                  <div key={m.machineId} className="t-card t-mcard">
-                    <div className="t-mcard-top">
-                      <span className="t-mname">{m.displayName}</span>
-                      <span className={`t-dot ${m.online ? 'is-on' : ''}`}>{m.online ? 'Ready' : 'Offline'}</span>
-                    </div>
-                    <p className="t-muted t-small t-ellipsis"><MapPin size={12} /> {m.locationName ? `${m.locationName}${m.details ? ` · ${m.details}` : ''}` : 'Location coming soon'}</p>
-                    <div className="t-chips"><span>B&amp;W</span>{supportsColor(m) && <span className="t-chip-color">Colour</span>}</div>
-                  </div>
-                ))}
-              </div>
-            </section>
+          <motion.main key="err" {...enter} className="flex min-h-[70dvh] flex-col items-center justify-center gap-3 px-6 text-center">
+            <span className="flex size-16 items-center justify-center rounded-[20px] bg-brand-soft text-brand-text"><ShieldCheck className="size-8" /></span>
+            <h1 className="text-[24px] font-semibold tracking-tight">Open MIMO in Telegram</h1>
+            <p className="text-[15px] text-ink-2">{sessionError}</p>
+            <a className="mt-2 inline-flex h-[52px] items-center justify-center rounded-[14px] bg-brand px-6 text-[16px] font-semibold text-on-brand" href="https://t.me/MimoPrint_bot">Open @MimoPrint_bot</a>
           </motion.main>
         )}
 
-        {ready && !sessionError && (step === 'uploading' || step === 'options' || step === 'paying') && (
-          <motion.main key="flow" {...page} className="t-pad t-stack t-flow">
-            <section className="t-card">
-              <div className="t-section-head">
-                <h3>{readyFiles.length ? `${totalPages} page${totalPages === 1 ? '' : 's'}` : 'Your files'}</h3>
-                {step !== 'paying' && <button className="t-link" onClick={() => fileInput.current?.click()}><Plus size={15} /> Add</button>}
+        {/* ── HOME ── */}
+        {ready && !sessionError && step === 'home' && (
+          <motion.main key="home" {...enter} className="px-4 pb-6">
+            <section className="tg-hero relative overflow-hidden rounded-[20px] bg-brand px-5 pb-5 pt-6 text-on-brand">
+              <div className="relative z-10 max-w-[64%]">
+                <p className="text-[14px] font-medium text-white/70">{firstName ? `Hi ${firstName}` : 'Welcome'}</p>
+                <h1 className="mt-1.5 text-[28px] font-semibold leading-[1.08] tracking-[-0.03em]">Print anything. Collect it in seconds.</h1>
               </div>
-              <ul className="t-files">
-                <AnimatePresence initial={false}>
-                  {files.map((f) => (
-                    <motion.li key={f.id} layout initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, height: 0, marginTop: 0 }} className={`t-file is-${f.status}`}>
-                      <span className="t-file-icon">{f.type.startsWith('image/') ? <ImageIcon size={18} /> : <FileText size={18} />}</span>
-                      <span className="t-file-main">
-                        <span className="t-file-name">{f.name}</span>
-                        <span className="t-file-meta">
-                          {f.status === 'uploading' && <>Uploading · {f.progress}%</>}
-                          {f.status === 'ready' && <>{f.pages} page{f.pages === 1 ? '' : 's'} · {mb(f.size)}</>}
-                          {f.status === 'error' && <span className="t-err">{f.error}</span>}
-                        </span>
-                        {f.status === 'uploading' && <span className="t-bar"><i style={{ transform: `scaleX(${f.progress / 100})` }} /></span>}
-                      </span>
-                      {f.status === 'ready' && <Check size={18} className="t-ok" />}
-                      {f.status !== 'uploading' && step !== 'paying' && <button className="t-icon-btn t-icon-btn--sm" onClick={() => removeFile(f.id)} aria-label={`Remove ${f.name}`}><Trash2 size={16} /></button>}
-                    </motion.li>
-                  ))}
-                </AnimatePresence>
-              </ul>
+              <div className="tg-printer" aria-hidden>
+                <div className="tg-printer-body"><span className="tg-printer-screen" /><span className="tg-printer-slot" /></div>
+                <div className="tg-paper tg-paper--a"><i /><i /><i /><i /></div>
+                <div className="tg-paper tg-paper--b"><i /><i /><i /></div>
+              </div>
             </section>
+
+            <motion.button
+              type="button"
+              whileTap={reduce ? undefined : { scale: 0.985 }}
+              onClick={() => { haptic.tap(); fileInput.current?.click(); }}
+              className="tg-drop mt-4 flex w-full items-center gap-4 rounded-[20px] bg-surface p-4 text-left"
+            >
+              <span className="flex size-14 shrink-0 items-center justify-center rounded-[14px] bg-brand-soft text-brand-text"><UploadCloud className="size-7" /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[17px] font-semibold tracking-tight">Upload files</span>
+                <span className="mt-0.5 block text-[13px] text-ink-3">PDF, photos, Word, PowerPoint up to {MAX_MB} MB</span>
+              </span>
+              <ArrowUpRight className="tg-nudge size-5 text-brand-text" />
+            </motion.button>
+
+            {lastCode && (
+              <Group title="Your last code">
+                <Row label={<span className="text-[24px] font-semibold tracking-[0.2em] tabular-nums">{lastCode.code}</span>} detail={`Type it on ${nameOf(lastCode.kioskId)}`} />
+              </Group>
+            )}
+
+            <Group title="Machines" footer="Live status. Pick your machine after you upload.">
+              {!machinesLoaded && <div className="tg-skel h-[60px]" />}
+              {machinesLoaded && machines.length === 0 && <Row label="No machine is available right now" />}
+              {machines.map((m) => (
+                <Row
+                  key={m.machineId}
+                  icon={<Printer className="size-5" />}
+                  label={m.displayName}
+                  detail={<span className="inline-flex items-center gap-1"><MapPin className="size-3" />{m.locationName ? `${m.locationName}${m.details ? `, ${m.details}` : ''}` : 'Location coming soon'}</span>}
+                  trailing={<span className="flex shrink-0 items-center gap-1.5">{supportsColor(m) && <StatusPill tone="brand">Colour</StatusPill>}<StatusPill tone={m.online ? 'success' : 'neutral'}>{m.online ? 'Ready' : 'Offline'}</StatusPill></span>}
+                />
+              ))}
+            </Group>
+
+            <Group title="How it works">
+              {[['Upload your file', 'Documents and photos'], ['Choose pages, colour and printer', 'See the price as you go'], ['Pay with UPI or card', 'Secured by Cashfree'], ['Type your 4-digit code at the machine', 'Collect your pages from the slot']].map(([a, b], i) => (
+                <Row key={a} icon={<span className="flex size-7 items-center justify-center rounded-full bg-brand-soft text-[13px] font-semibold text-brand-text">{i + 1}</span>} label={a} detail={b} />
+              ))}
+            </Group>
+            {!inTelegram && <ActionBarSpacer />}
+          </motion.main>
+        )}
+
+        {/* ── UPLOAD + OPTIONS ── */}
+        {ready && !sessionError && (step === 'uploading' || step === 'options' || step === 'paying') && (
+          <motion.main key="flow" {...enter} className="px-4 pb-6">
+            <div className="pb-1 pt-1">
+              <h1 className="text-[30px] font-semibold leading-[1.1] tracking-[-0.03em]">{step === 'uploading' ? 'Preparing your files' : 'Print options'}</h1>
+              <p className="mt-1.5 text-[15px] text-ink-2">{step === 'uploading' ? 'Counting pages and getting them ready to print.' : `${totalPages} page${totalPages === 1 ? '' : 's'} selected`}</p>
+            </div>
+
+            <Group title="Files" footer={step !== 'paying' ? <TextButton className="-ml-2" onClick={() => fileInput.current?.click()}><Plus className="size-4" /> Add another file</TextButton> : undefined}>
+              <AnimatePresence initial={false}>
+                {files.map((f) => (
+                  <motion.div key={f.id} layout={!reduce} initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }} className="border-t border-hairline px-4 py-3 first:border-t-0">
+                    <div className="flex items-center gap-3">
+                      <span className={`flex size-10 shrink-0 items-center justify-center rounded-[12px] ${f.status === 'error' ? 'bg-danger-soft text-danger' : 'bg-brand-soft text-brand-text'}`}>
+                        {f.type.startsWith('image/') ? <ImageIcon className="size-5" /> : <FileText className="size-5" />}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[15px] font-medium">{f.name}</span>
+                        <span className="mt-0.5 block text-[13px] text-ink-3">
+                          {f.status === 'uploading' && `Uploading ${f.progress}%`}
+                          {f.status === 'ready' && `${f.pages} page${f.pages === 1 ? '' : 's'}, ${kb(f.size)}`}
+                          {f.status === 'error' && <span className="text-danger">{f.error}</span>}
+                        </span>
+                      </span>
+                      {f.status === 'uploading' && <Loader2 className="size-5 animate-spin text-brand-text" />}
+                      {f.status !== 'uploading' && step !== 'paying' && (
+                        <button type="button" onClick={() => removeFile(f.id)} aria-label={`Remove ${f.name}`} className="press flex size-9 items-center justify-center rounded-full text-ink-3 active:bg-surface-2"><Trash2 className="size-[18px]" /></button>
+                      )}
+                    </div>
+                    {f.status === 'uploading' && <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-surface-2"><div className="tg-bar h-full rounded-full bg-brand" style={{ transform: `scaleX(${f.progress / 100})` }} /></div>}
+                    {f.status === 'ready' && (f.pages || 1) > 1 && (
+                      <div className="mt-3 space-y-2">
+                        <Segmented label={`Pages of ${f.name}`} value={f.mode} onChange={(v) => { haptic.select(); updateFile(f.id, { mode: v, range: v === 'custom' ? '' : `1-${f.pages}` }); }} options={[{ value: 'all', label: `All ${f.pages}` }, { value: 'custom', label: 'Custom' }]} />
+                        {f.mode === 'custom' && (
+                          <div>
+                            <input
+                              className={`${inputClass} h-11 text-[15px]`}
+                              inputMode="numeric"
+                              value={f.range}
+                              placeholder={`e.g. 1-3, 5 (max ${f.pages})`}
+                              onChange={(e) => updateFile(f.id, { range: e.target.value.replace(/[^\d,\-\s]/g, '') })}
+                              aria-label={`Pages to print from ${f.name}`}
+                            />
+                            <p className={`mt-1.5 px-1 text-[13px] ${rangeInvalid(f) ? 'text-danger' : 'text-ink-3'}`}>
+                              {rangeInvalid(f) ? `Use page numbers from 1 to ${f.pages}, like 1-3, 5` : `${filePages(f)} of ${f.pages} pages will print`}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            </Group>
 
             {step !== 'uploading' && (
               <>
-                <section>
-                  <h3 className="t-h3">Print in</h3>
-                  <div className="t-tiles">
-                    <button className={`t-tile ${colorMode === 'bw' ? 'is-on' : ''}`} onClick={() => { haptic.select(); setColorMode('bw'); }} disabled={step === 'paying'}>
-                      <span className="t-swatch t-swatch--bw" />
-                      <b>Black &amp; white</b>
-                      <small>{inr(prices.bw)} / page</small>
-                    </button>
-                    <button className={`t-tile ${colorMode === 'color' ? 'is-on' : ''}`} onClick={() => { haptic.select(); setColorMode('color'); }} disabled={step === 'paying' || !machines.some(supportsColor)}>
-                      <span className="t-swatch t-swatch--color" />
-                      <b>Colour</b>
-                      <small>{inr(prices.color)} / page</small>
-                    </button>
+                <Group title="Print in" bodyClassName="bg-transparent overflow-visible">
+                  <div className="grid grid-cols-2 gap-3">
+                    {([['bw', 'Black & white', prices.bw], ['color', 'Colour', prices.color]] as const).map(([v, label, p]) => {
+                      const on = colorMode === v;
+                      const disabled = step === 'paying' || (v === 'color' && !machines.some(supportsColor));
+                      return (
+                        <motion.button
+                          key={v}
+                          type="button"
+                          whileTap={reduce || disabled ? undefined : { scale: 0.97 }}
+                          disabled={disabled}
+                          onClick={() => { haptic.select(); setColorMode(v); }}
+                          aria-pressed={on}
+                          className={`relative flex flex-col items-start gap-1 rounded-[20px] bg-surface p-4 text-left transition-shadow disabled:opacity-40 ${on ? 'shadow-[0_0_0_2px_var(--brand)]' : ''}`}
+                        >
+                          <span className={`tg-swatch ${v === 'color' ? 'tg-swatch--color' : 'tg-swatch--bw'}`} />
+                          <span className="mt-2 text-[16px] font-semibold">{label}</span>
+                          <span className="text-[13px] tabular-nums text-ink-3">{inr(p)} per page</span>
+                          {on && <span className="absolute right-3 top-3 flex size-6 items-center justify-center rounded-full bg-brand text-on-brand"><Check className="size-3.5" strokeWidth={3} /></span>}
+                        </motion.button>
+                      );
+                    })}
                   </div>
-                </section>
+                </Group>
 
-                <section className="t-row2">
-                  <div>
-                    <h3 className="t-h3">Sides</h3>
-                    <div className="t-seg">
-                      <button className={sides === 'single' ? 'is-on' : ''} onClick={() => { haptic.select(); setSides('single'); }} disabled={step === 'paying'}>One</button>
-                      <button className={sides === 'double' ? 'is-on' : ''} onClick={() => { haptic.select(); setSides('double'); }} disabled={step === 'paying' || colorMode === 'color'}>Both</button>
+                <Group title="Layout">
+                  <Row label="Sides" detail={colorMode === 'color' ? 'Colour prints on one side' : sides === 'double' ? `${inr(prices.bwDuplex)} per sheet` : undefined} trailing={
+                    <Segmented className="w-[150px]" label="Sides" value={sides} onChange={(v) => { haptic.select(); setSides(v); }} options={[{ value: 'single', label: 'One' }, { value: 'double', label: 'Both', disabled: colorMode === 'color' }]} />
+                  } />
+                  <Row label="Copies" trailing={<Stepper value={copies} min={1} max={20} onDecrement={() => { haptic.select(); setCopies((c) => Math.max(1, c - 1)); }} onIncrement={() => { haptic.select(); setCopies((c) => Math.min(20, c + 1)); }} />} />
+                </Group>
+
+                <Group title="Printer" footer={colorMode === 'color' ? 'Only machines that print colour are shown.' : undefined}>
+                  {usable.map((m) => (
+                    <ChoiceRow
+                      key={m.machineId}
+                      label={m.displayName}
+                      badge={<StatusPill tone={m.online ? 'success' : 'neutral'}>{m.online ? 'Ready' : 'Offline'}</StatusPill>}
+                      detail={m.locationName ? `${m.locationName}${m.details ? `, ${m.details}` : ''}` : 'Location coming soon'}
+                      selected={kioskId === m.machineId}
+                      onSelect={() => { haptic.select(); setKioskId(m.machineId); }}
+                      disabled={step === 'paying'}
+                    />
+                  ))}
+                  {usable.length === 0 && <Row label="No machine is available for this right now" />}
+                </Group>
+
+                <Group title="Promo code">
+                  {promo ? (
+                    <Row icon={<TicketPercent className="size-5 text-success" />} label={<span className="font-semibold tracking-wide">{promo.code}</span>} detail={`${promo.pct}% off applied`} trailing={
+                      <button type="button" onClick={() => { haptic.tap(); setPromo(null); }} className="press flex size-9 items-center justify-center rounded-full text-ink-3 active:bg-surface-2" aria-label="Remove promo code"><X className="size-[18px]" /></button>
+                    } />
+                  ) : (
+                    <div className="px-4 py-3">
+                      <div className="flex gap-2">
+                        <input
+                          className={`${inputClass} h-11 flex-1 uppercase text-[15px] tracking-wide`}
+                          value={promoInput}
+                          placeholder="Enter code"
+                          autoCapitalize="characters"
+                          onChange={(e) => { setPromoInput(e.target.value); setPromoError(null); }}
+                          onKeyDown={(e) => { if (e.key === 'Enter') applyPromo(); }}
+                          aria-label="Promo code"
+                        />
+                        <button type="button" onClick={applyPromo} disabled={!promoInput.trim() || promoBusy} className="press inline-flex h-11 min-w-[84px] items-center justify-center rounded-[14px] bg-brand-soft px-4 text-[15px] font-semibold text-brand-text disabled:opacity-40">
+                          {promoBusy ? <Loader2 className="size-4 animate-spin" /> : 'Apply'}
+                        </button>
+                      </div>
+                      {promoError && <p className="mt-1.5 px-1 text-[13px] text-danger">{promoError}</p>}
                     </div>
+                  )}
+                </Group>
+
+                <section className="tg-ticket mt-6 rounded-[20px] bg-surface">
+                  <div className="space-y-2 px-4 pb-3 pt-4 text-[15px]">
+                    <div className="flex justify-between text-ink-2"><span>{sheets} {sides === 'double' ? 'sheet' : 'page'}{sheets === 1 ? '' : 's'} × {copies} {copies === 1 ? 'copy' : 'copies'}</span><span className="tabular-nums">{inr(subtotal)}</span></div>
+                    {promo && <div className="flex justify-between text-success"><span>Promo {promo.code}</span><span className="tabular-nums">-{inr(discount)}</span></div>}
                   </div>
-                  <div>
-                    <h3 className="t-h3">Copies</h3>
-                    <div className="t-stepper">
-                      <button onClick={() => { haptic.select(); setCopies((c) => Math.max(1, c - 1)); }} disabled={copies <= 1 || step === 'paying'} aria-label="Fewer copies"><Minus size={16} /></button>
-                      <motion.span key={copies} initial={{ y: 8, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>{copies}</motion.span>
-                      <button onClick={() => { haptic.select(); setCopies((c) => Math.min(20, c + 1)); }} disabled={copies >= 20 || step === 'paying'} aria-label="More copies"><Plus size={16} /></button>
+                  <div className="tg-perf" aria-hidden />
+                  <div className="flex items-end justify-between px-4 pb-4 pt-3">
+                    <div>
+                      <p className="text-[13px] text-ink-3">Total</p>
+                      <p className="mt-0.5 flex items-center gap-1 text-[12px] text-ink-3"><ShieldCheck className="size-3.5" /> UPI and cards via Cashfree</p>
                     </div>
+                    <p className="text-[34px] font-semibold leading-none tracking-[-0.03em] tabular-nums"><Rolling value={total} /></p>
                   </div>
                 </section>
-
-                <section>
-                  <h3 className="t-h3">Machine</h3>
-                  <div className="t-mpick">
-                    {usable.map((m) => (
-                      <button key={m.machineId} className={`t-mopt ${kioskId === m.machineId ? 'is-on' : ''}`} onClick={() => { haptic.select(); setKioskId(m.machineId); }} disabled={step === 'paying'}>
-                        <span className="t-radio" />
-                        <span className="t-mopt-main">
-                          <b>{m.displayName}</b>
-                          <small className="t-ellipsis">{m.locationName ? `${m.locationName}${m.details ? ` · ${m.details}` : ''}` : 'Location coming soon'}</small>
-                        </span>
-                        <span className={`t-dot ${m.online ? 'is-on' : ''}`}>{m.online ? <><Wifi size={11} /> Ready</> : 'Offline'}</span>
-                      </button>
-                    ))}
-                    {usable.length === 0 && <p className="t-muted t-small">No machine is available for this right now.</p>}
-                  </div>
-                </section>
-
-                <section className="t-card t-total">
-                  <div className="t-total-lines">
-                    <span>{sheets} {sides === 'double' ? 'sheet' : 'page'}{sheets === 1 ? '' : 's'} × {copies} × {inr(rate)}</span>
-                    <span className="t-muted t-small"><ShieldCheck size={12} /> Secure payment by Cashfree · UPI, cards</span>
-                  </div>
-                  <span className="t-total-amt"><Rolling value={amount} /></span>
-                </section>
+                {!inTelegram && <ActionBarSpacer />}
               </>
             )}
           </motion.main>
         )}
 
+        {/* ── VERIFYING ── */}
         {ready && !sessionError && step === 'verifying' && (
-          <motion.div key="verify" {...page} className="t-center t-pad">
-            <div className="t-pulse"><Printer size={30} /></div>
-            <h2 className="t-h2">Confirming your payment</h2>
-            <p className="t-muted">This takes a few seconds.</p>
-          </motion.div>
-        )}
-
-        {ready && !sessionError && step === 'done' && done && (
-          <motion.main key="done" {...page} className="t-pad t-stack t-done">
-            <div className="t-done-head">
-              <Burst />
-              <motion.div className="t-state-icon t-state-icon--ok" initial={{ scale: 0.4, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 380, damping: 18 }}><Check size={30} /></motion.div>
-              <h2 className="t-h2">You're all set!</h2>
-              <p className="t-muted">Type this code on <b>{machineName(done.kioskId, machines)}</b></p>
-            </div>
-            <div className="t-code" aria-label={`Print code ${done.code.split('').join(' ')}`}>
-              {done.code.split('').map((d, i) => (
-                <motion.span key={i} initial={{ rotateX: -90, opacity: 0 }} animate={{ rotateX: 0, opacity: 1 }} transition={{ delay: 0.15 + i * 0.09, type: 'spring', stiffness: 260, damping: 20 }}>{d}</motion.span>
-              ))}
-            </div>
-            <button className="t-btn t-btn--soft" onClick={copyCode}>{copied ? <><Check size={16} /> Copied</> : <><Copy size={16} /> Copy code</>}</button>
-            <section className="t-card t-how">
-              <p className="t-label"><Sparkles size={13} /> At the machine</p>
-              <ol>
-                <li>Tap the screen on {machineName(done.kioskId, machines)}</li>
-                <li>Type <b>{done.code}</b></li>
-                <li>Collect your pages from the slot below</li>
-              </ol>
-              <p className="t-muted t-small">We also sent this code to your chat, so you won't lose it.</p>
-            </section>
+          <motion.main key="verify" {...enter} className="flex min-h-[70dvh] flex-col items-center justify-center gap-3 px-6 text-center">
+            <span className="tg-pulse flex size-[72px] items-center justify-center rounded-[22px] bg-brand-soft text-brand-text"><Printer className="size-8" /></span>
+            <h1 className="text-[24px] font-semibold tracking-tight">Confirming your payment</h1>
+            <p className="text-[15px] text-ink-2">This takes a few seconds.</p>
           </motion.main>
         )}
 
+        {/* ── DONE ── */}
+        {ready && !sessionError && step === 'done' && done && (
+          <motion.main key="done" {...enter} className="px-4 pb-6 text-center">
+            <div className="relative flex flex-col items-center pt-6">
+              {!reduce && <div className="tg-burst" aria-hidden>{Array.from({ length: 20 }).map((_, i) => <span key={i} style={{ '--a': `${(i / 20) * 360}deg`, '--d': `${64 + (i % 5) * 16}px`, '--t': `${(i % 4) * 40}ms`, '--c': i % 3 === 0 ? 'var(--brand)' : i % 3 === 1 ? 'var(--success)' : '#9db5d4' } as React.CSSProperties} />)}</div>}
+              <motion.span initial={reduce ? false : { scale: 0.4, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 380, damping: 18 }} className="flex size-16 items-center justify-center rounded-[20px] bg-success-soft text-success"><Check className="size-8" strokeWidth={2.5} /></motion.span>
+              <h1 className="mt-4 text-[30px] font-semibold leading-[1.1] tracking-[-0.03em]">You're all set</h1>
+              <p className="mt-1.5 text-[15px] text-ink-2">Type this code on <span className="font-semibold text-ink">{nameOf(done.kioskId)}</span></p>
+            </div>
+            <div className="mt-6 flex justify-center gap-2.5 [perspective:700px]" aria-label={`Print code ${done.code.split('').join(' ')}`}>
+              {done.code.split('').map((d, i) => (
+                <motion.span key={i} initial={reduce ? false : { rotateX: -90, opacity: 0 }} animate={{ rotateX: 0, opacity: 1 }} transition={{ delay: 0.15 + i * 0.09, type: 'spring', stiffness: 260, damping: 20 }} className="tg-digit flex h-[84px] w-[66px] items-center justify-center rounded-[18px] bg-brand text-[44px] font-semibold tabular-nums text-on-brand">{d}</motion.span>
+              ))}
+            </div>
+            <TextButton className="mx-auto mt-3" onClick={copyCode}>{copied ? <><Check className="size-4" /> Copied</> : <><Copy className="size-4" /> Copy code</>}</TextButton>
+            <Group title="At the machine" className="text-left" footer="We also sent this code to your Telegram chat.">
+              <Row icon={<span className="flex size-7 items-center justify-center rounded-full bg-brand-soft text-[13px] font-semibold text-brand-text">1</span>} label={`Tap the screen on ${nameOf(done.kioskId)}`} />
+              <Row icon={<span className="flex size-7 items-center justify-center rounded-full bg-brand-soft text-[13px] font-semibold text-brand-text">2</span>} label={<>Type <span className="font-semibold tabular-nums">{done.code}</span></>} />
+              <Row icon={<span className="flex size-7 items-center justify-center rounded-full bg-brand-soft text-[13px] font-semibold text-brand-text">3</span>} label="Collect your pages from the slot below" />
+            </Group>
+            {!inTelegram && <ActionBarSpacer />}
+          </motion.main>
+        )}
+
+        {/* ── FAILED ── */}
         {ready && !sessionError && step === 'failed' && (
-          <motion.div key="failed" {...page} className="t-center t-pad">
-            <div className="t-state-icon t-state-icon--warn"><X size={28} /></div>
-            <h2 className="t-h2">Payment not completed</h2>
-            <p className="t-muted">{failMsg}</p>
-            {!inTelegram && <button className="t-btn t-btn--soft" onClick={() => setStep(readyFiles.length ? 'options' : 'home')}><RotateCcw size={16} /> Try again</button>}
-          </motion.div>
+          <motion.main key="failed" {...enter} className="flex min-h-[70dvh] flex-col items-center justify-center gap-3 px-6 text-center">
+            <span className="flex size-16 items-center justify-center rounded-[20px] bg-danger-soft text-danger"><X className="size-8" /></span>
+            <h1 className="text-[24px] font-semibold tracking-tight">Payment not completed</h1>
+            <p className="text-[15px] text-ink-2">{failMsg}</p>
+            {!inTelegram && <TextButton onClick={() => setStep(readyFiles.length ? 'options' : 'home')}><RotateCcw className="size-4" /> Try again</TextButton>}
+          </motion.main>
         )}
       </AnimatePresence>
 
-      {/* In-page primary button when not inside Telegram (Telegram shows its own MainButton). */}
       {!inTelegram && primary && ready && !sessionError && (
-        <div className="t-dock">
-          <button className="t-btn t-btn--primary t-btn--block" onClick={primary.onClick} disabled={!primary.active}>
-            {(primary as any).progress && <Loader2 size={18} className="t-spin" />} {primary.text}
-          </button>
-        </div>
+        <ActionBar>
+          <PrimaryButton onClick={primary.onClick} disabled={!primary.active} loading={Boolean((primary as any).progress)}>{primary.text}</PrimaryButton>
+        </ActionBar>
       )}
 
       <AnimatePresence>
         {toast && (
-          <motion.div className="t-toast" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }}>{toast}</motion.div>
+          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 16 }} className="fixed inset-x-4 bottom-[104px] z-40 mx-auto max-w-[408px] rounded-[14px] bg-ink px-4 py-3 text-[14px] font-medium text-white shadow-lg">{toast}</motion.div>
         )}
       </AnimatePresence>
     </div>
