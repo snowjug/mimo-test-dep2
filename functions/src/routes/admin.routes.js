@@ -29,6 +29,7 @@ router.post("/admin/kiosk-themes", adminAuthMiddleware, kioskTheme.postAdminKios
 router.post("/admin/kiosk-themes/refresh", adminAuthMiddleware, kioskTheme.postAdminKioskRefresh);
 router.get("/admin/machines", adminAuthMiddleware, machineDirectory.getAdminMachines);
 router.put("/admin/machines/:kioskId", adminAuthMiddleware, machineDirectory.putAdminMachine);
+router.post("/admin/machines/:kioskId/power", adminAuthMiddleware, machineDirectory.postAdminMachinePower);
 router.post("/admin/upload-url", adminAuthMiddleware, admin.postGetAdminUploadUrl);
 router.get("/admin/hardware", adminAuthMiddleware, admin.getAdminHardware);
 router.post("/admin/hardware", adminAuthMiddleware, admin.postAdminHardware);

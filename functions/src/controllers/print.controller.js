@@ -116,7 +116,10 @@ const postGetDocumentsByCode = async (req, res) => {
 
     const [machines, templates] = await Promise.all([loadMachinesMap(db), loadMachineTemplatesMap(db)]);
     const dest = describeDestination(machines, templates, kioskId);
-    if (!dest.known || !dest.active) {
+    if (dest.known && !dest.active) {
+      return res.status(400).json({ error: "This machine is switched off right now. Please use another MIMO machine." });
+    }
+    if (!dest.known) {
       return res.status(400).json({ error: "Invalid printer station. Please use a machine shown on the Find a Kiosk page." });
     }
     if (isColor && !dest.supportsColor) {

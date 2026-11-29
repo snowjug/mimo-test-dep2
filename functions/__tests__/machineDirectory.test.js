@@ -71,3 +71,37 @@ test.describe("My Machines (admin): name and location per machine", () => {
     assert.strictEqual(machines.get("SV-003").name, "MIMO 3.0");
   });
 });
+
+test.describe("My Machines (admin): turn a machine on and off", () => {
+  test("off hides the machine from the website list and makes it inactive; on brings it back", async () => {
+    seed({});
+    const publicMachines = require("../src/controllers/publicMachines.controller");
+    const off = response();
+    await machineDirectory.postAdminMachinePower({ params: { kioskId: "SV-003" }, body: { on: false } }, off);
+    assert.strictEqual(off.code, 200);
+    assert.strictEqual(off.body.machine.status, "MAINTENANCE");
+    const [machines, templates] = await Promise.all([R.loadMachinesMap(db), R.loadMachineTemplatesMap(db)]);
+    assert.strictEqual(R.describeDestination(machines, templates, "SV-003").active, false);
+    assert.strictEqual(R.describeDestination(machines, templates, "SV-002").active, true);
+    const list = response();
+    await publicMachines.getPublicMachines({}, list);
+    assert.strictEqual(list.body.machines.find((m) => m.machineId === "SV-003").available, false);
+
+    const on = response();
+    await machineDirectory.postAdminMachinePower({ params: { kioskId: "SV-003" }, body: { on: true } }, on);
+    assert.strictEqual(on.body.machine.status, "ACTIVE");
+    const list2 = response();
+    await publicMachines.getPublicMachines({}, list2);
+    assert.strictEqual(list2.body.machines.find((m) => m.machineId === "SV-003").available, true);
+  });
+
+  test("power needs a real true/false and a known machine", async () => {
+    seed({});
+    const bad = response();
+    await machineDirectory.postAdminMachinePower({ params: { kioskId: "SV-003" }, body: { on: "yes" } }, bad);
+    assert.strictEqual(bad.code, 400);
+    const unknown = response();
+    await machineDirectory.postAdminMachinePower({ params: { kioskId: "ZZ-999" }, body: { on: true } }, unknown);
+    assert.strictEqual(unknown.code, 404);
+  });
+});

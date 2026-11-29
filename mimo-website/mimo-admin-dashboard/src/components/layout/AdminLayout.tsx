@@ -16,7 +16,7 @@ import {
   X,
   User,
   MessageCircle,
-  Megaphone, Palette,
+  Megaphone,
   Ticket,
   ShieldCheck,
 } from 'lucide-react';
@@ -72,7 +72,7 @@ const TITLES: Record<string, string> = {
 const TABS = [
   { id: 'overview',   label: 'Overview',   icon: LayoutDashboard },
   { id: 'operations', label: 'Operations', icon: Printer },
-  { id: 'guardian',   label: 'Guardian',   icon: ShieldCheck },
+  { id: 'machine-ui', label: 'Machines',   icon: ShieldCheck },
   { id: 'incidents',  label: 'Incidents',  icon: AlertTriangle },
 ];
 
@@ -83,7 +83,6 @@ const MORE = [
   { id: 'finance',         label: 'Finance',            icon: IndianRupee },
   { id: 'chat',            label: 'Team Chat',          icon: MessageCircle },
   { id: 'advertisements',  label: 'Advertisements',     icon: Megaphone },
-  { id: 'machine-ui',      label: 'My Machines',        icon: Palette },
 ];
 
 /** Bottom sheet used for "More" and the alerts list. */

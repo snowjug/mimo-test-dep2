@@ -46,6 +46,9 @@ async function buildList() {
         longitude: loc?.longitude ?? null,
         online: Number.isFinite(lastSeen) && now - lastSeen <= ONLINE_WINDOW_MS,
         lastSeen: Number.isFinite(lastSeen) ? new Date(lastSeen).toISOString() : null,
+        printerStatus: status.get(kioskId)?.printerStatus || null,
+        wifiQualityPct: status.get(kioskId)?.wifiQualityPct ?? null,
+        wifiSignalDbm: status.get(kioskId)?.wifiSignalDbm ?? null,
         updatedAt: m.updatedAt || null,
       };
     })
@@ -108,4 +111,29 @@ const putAdminMachine = async (req, res) => {
   }
 };
 
-module.exports = { getAdminMachines, putAdminMachine };
+// POST /admin/machines/:kioskId/power { on: true | false } (admin)
+// Off = MAINTENANCE: the machine disappears from the website's machine list and the backend refuses new orders
+// and print codes for it (print.controller / kiosk.routes only accept ACTIVE machines). On = ACTIVE again.
+const postAdminMachinePower = async (req, res) => {
+  try {
+    const kioskId = String(req.params.kioskId || "").trim().toUpperCase();
+    if (!R.KIOSK_ID_PATTERN.test(kioskId)) return res.status(400).json({ error: "Invalid machine id." });
+    const on = req.body && req.body.on;
+    if (typeof on !== "boolean") return res.status(400).json({ error: "on must be true or false." });
+    const machines = await R.loadMachinesMap(db);
+    const machine = machines.get(kioskId);
+    if (!machine || machine.status === "DECOMMISSIONED") return res.status(404).json({ error: `Unknown machine ${kioskId}.` });
+
+    const status = on ? "ACTIVE" : "MAINTENANCE";
+    const statusChangedAt = new Date().toISOString();
+    const statusChangedBy = (req.user && (req.user.email || req.user.username || req.user.uid)) || "admin";
+    await db.collection("machines").doc(kioskId).set({ status, statusChangedAt, statusChangedBy }, { merge: true });
+    const list = await buildList();
+    res.json({ success: true, machine: list.find((m) => m.kioskId === kioskId) || null });
+  } catch (err) {
+    console.error("[MY-MACHINES] power change failed:", err.message);
+    res.status(500).json({ error: "Could not change the machine." });
+  }
+};
+
+module.exports = { getAdminMachines, putAdminMachine, postAdminMachinePower };

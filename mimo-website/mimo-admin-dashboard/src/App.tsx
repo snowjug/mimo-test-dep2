@@ -16,7 +16,6 @@ const FinanceApp = lazy(() => import('./pages/Finance/FinanceApp').then((m) => (
 const MarketingApp = lazy(() => import('./pages/Marketing/MarketingApp').then((m) => ({ default: m.MarketingApp })));
 const AdminChatPage = lazy(() => import('./pages/Chat/AdminChatPage').then((m) => ({ default: m.AdminChatPage })));
 const AdvertisementsPage = lazy(() => import('./pages/Advertisements/AdvertisementsPage').then((m) => ({ default: m.AdvertisementsPage })));
-const GuardianPage = lazy(() => import('./pages/Guardian/GuardianPage').then((m) => ({ default: m.GuardianPage })));
 const MachineUIPage = lazy(() => import('./pages/MachineUI/MachineUIPage').then((m) => ({ default: m.MachineUIPage })));
 
 const PageSkeleton = () => (
@@ -46,10 +45,10 @@ function DashboardApp() {
     if (path.includes('analytic')) return 'analytics';
     if (path.includes('finance')) return 'finance';
     // Kiosk Network and System Configuration now live inside Edge Guardian as sub-tabs.
-    if (path.includes('kiosk') || path.includes('config') || path.includes('setting')) return 'guardian';
+    if (path.includes('kiosk') || path.includes('config') || path.includes('setting')) return 'machine-ui';
     if (path.includes('chat')) return 'chat';
     if (path.includes('advertisements') || path.includes('ads')) return 'advertisements';
-    if (path.includes('guardian')) return 'guardian';
+    if (path.includes('guardian')) return 'machine-ui';
     return 'overview';
   };
 
@@ -131,7 +130,7 @@ function DashboardApp() {
       {activeTab === 'finance' && <FinancePage />}
       {activeTab === 'chat' && <AdminChatPage />}
       {activeTab === 'advertisements' && <AdvertisementsPage />}
-      {activeTab === 'guardian' && <GuardianPage />}
+      {activeTab === 'guardian' && <MachineUIPage />}
       {activeTab === 'machine-ui' && <MachineUIPage />}
       </Suspense>
     </AppShell>

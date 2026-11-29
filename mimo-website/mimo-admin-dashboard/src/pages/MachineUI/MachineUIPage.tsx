@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Check, Loader2, MapPin, RefreshCw } from 'lucide-react';
+import { Check, Loader2, MapPin, Power, RefreshCw, Wifi } from 'lucide-react';
 import api from '../../api';
+import { GuardianPage } from '../Guardian/GuardianPage';
 
 /**
  * My Machines: every machine's name, location and screen look, in one place.
@@ -24,6 +25,8 @@ interface Machine {
   longitude: number | null;
   online: boolean;
   lastSeen: string | null;
+  printerStatus?: string | null;
+  wifiQualityPct?: number | null;
 }
 interface Draft {
   name: string;
@@ -94,8 +97,12 @@ const Field: React.FC<{
   </label>
 );
 
+type Tab = 'machines' | 'health';
+
 export const MachineUIPage: React.FC = () => {
+  const [tab, setTab] = useState<Tab>(() => (window.location.pathname.includes('guardian') ? 'health' : 'machines'));
   const [machines, setMachines] = useState<Machine[]>([]);
+  const [powering, setPowering] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [saving, setSaving] = useState<string | null>(null);
   const [themes, setThemes] = useState<Record<string, Theme>>({});
@@ -157,6 +164,22 @@ export const MachineUIPage: React.FC = () => {
     }
   };
 
+  const setPower = async (m: Machine, on: boolean) => {
+    if (!on && !window.confirm(`Turn off ${m.name}? Customers will not see it on the website and its codes will not print until you turn it on again.`)) return;
+    setPowering(m.kioskId);
+    try {
+      const res = await api.post(`/admin/machines/${encodeURIComponent(m.kioskId)}/power`, { on });
+      const updated: Machine | null = res.data?.machine || null;
+      if (updated) setMachines((list) => list.map((x) => (x.kioskId === m.kioskId ? updated : x)));
+      flash(true, on ? `${m.name} is on. Customers can use it again.` : `${m.name} is off. It is hidden from the website.`);
+    } catch (err: any) {
+      console.error('Failed to change machine power:', err);
+      flash(false, err?.response?.data?.error || 'Could not change it. Nothing was changed.');
+    } finally {
+      setPowering(null);
+    }
+  };
+
   const applyTheme = async (next: Record<string, Theme>, target: string, theme: Theme) => {
     setBusy({ target, theme });
     try {
@@ -191,8 +214,35 @@ export const MachineUIPage: React.FC = () => {
   const allCurrent: Theme | null = loaded && themeIds.every((id) => themeOf(id) === first) ? first : null;
   const setDraft = (id: string, k: keyof Draft, v: string) => setDrafts((all) => ({ ...all, [id]: { ...all[id], [k]: v } }));
 
+  const tabs = (
+    <div className="flex items-center gap-1.5 border-b border-[var(--border)]">
+      {([['machines', 'Machines'], ['health', 'Health & network']] as [Tab, string][]).map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          onClick={() => setTab(id)}
+          className={`px-3.5 py-2 text-sm font-bold border-b-2 -mb-px cursor-pointer transition-colors ${
+            tab === id ? 'border-[var(--primary)] text-[var(--primary)]' : 'border-transparent text-[var(--text-3)] hover:text-[var(--text-1)]'
+          }`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (tab === 'health') {
+    return (
+      <div className="space-y-4">
+        {tabs}
+        <GuardianPage embedded />
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-3xl space-y-4">
+      {tabs}
       {notice && (
         <div className={`rounded-xl border px-4 py-3 text-sm font-medium ${notice.ok ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-300'}`}>
           {notice.text}
@@ -209,8 +259,9 @@ export const MachineUIPage: React.FC = () => {
         const d = drafts[m.kioskId] || toDraft(m);
         const dirty = !sameDraft(d, toDraft(m));
         const hasTheme = themeIds.includes(m.kioskId);
+        const isOn = m.status === 'ACTIVE';
         return (
-          <section key={m.kioskId} className="p-4 sm:p-5 rounded-2xl bg-[var(--surface)] border border-[var(--border)] space-y-4">
+          <section key={m.kioskId} className={`p-4 sm:p-5 rounded-2xl bg-[var(--surface)] border border-[var(--border)] space-y-4 ${isOn ? '' : 'opacity-80'}`}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="font-semibold text-[var(--text-1)] truncate">{m.name}</h2>
@@ -219,10 +270,37 @@ export const MachineUIPage: React.FC = () => {
                   {m.locationName ? `${m.locationName}${m.details ? ` · ${m.details}` : ''}` : 'No location set'}
                 </p>
               </div>
-              <span className={`shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold ${m.online ? 'text-emerald-600' : 'text-[var(--text-3)]'}`}>
-                <span className={`w-2 h-2 rounded-full ${m.online ? 'bg-emerald-500' : 'bg-[var(--text-3)]'}`} />
-                {m.online ? 'Online' : 'Offline'} · {m.kioskId}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isOn}
+                aria-label={`${m.name} is ${isOn ? 'on' : 'off'}`}
+                onClick={() => setPower(m, !isOn)}
+                disabled={powering === m.kioskId}
+                className={`shrink-0 h-10 pl-3 pr-1 flex items-center gap-2 rounded-full text-sm font-bold border cursor-pointer disabled:opacity-60 transition-colors ${
+                  isOn ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-700 dark:text-emerald-300' : 'bg-[var(--surface-2)] border-[var(--border)] text-[var(--text-3)]'
+                }`}
+              >
+                {powering === m.kioskId ? <Loader2 size={14} className="animate-spin" /> : <Power size={14} />}
+                {isOn ? 'On' : 'Off'}
+                <span className={`w-12 h-8 rounded-full p-1 flex transition-colors ${isOn ? 'bg-emerald-500 justify-end' : 'bg-[var(--border)] justify-start'}`}>
+                  <span className="w-6 h-6 rounded-full bg-white shadow-sm" />
+                </span>
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+              <span className={`inline-flex items-center gap-1.5 font-semibold ${m.online ? 'text-emerald-600' : 'text-red-500'}`}>
+                <span className={`w-2 h-2 rounded-full ${m.online ? 'bg-emerald-500' : 'bg-red-500'}`} />
+                {m.online ? 'Online' : `Offline${m.lastSeen ? ` · last seen ${when(m.lastSeen)}` : ''}`}
               </span>
+              {m.wifiQualityPct != null && (
+                <span className="inline-flex items-center gap-1 text-[var(--text-3)]">
+                  <Wifi size={12} /> Wi-Fi {m.wifiQualityPct}%
+                </span>
+              )}
+              {m.printerStatus && <span className="text-[var(--text-3)]">{m.printerStatus}</span>}
+              <span className="text-[var(--text-3)]">{m.kioskId}</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

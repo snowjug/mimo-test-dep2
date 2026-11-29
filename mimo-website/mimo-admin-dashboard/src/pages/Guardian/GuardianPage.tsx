@@ -26,7 +26,7 @@ const SUB_TABS: { id: GuardianSubTab; label: string; icon: React.ElementType }[]
 /**
  * MIMO Edge Guardian — kiosk health, network and configuration, grouped under one nav entry.
  */
-export const GuardianPage: React.FC = () => {
+export const GuardianPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const [subTab, setSubTab] = useState<GuardianSubTab>('health');
   const q = useLiveQuery(() => guardian.summary(), [], { live: subTab === 'health' });
   const webQ = useLiveQuery(() => guardian.websiteHealth(), [], { live: true });
@@ -38,7 +38,7 @@ export const GuardianPage: React.FC = () => {
     <div className="space-y-6 animate-fadeIn font-sans select-none">
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
-          <h1 className="hidden lg:block text-2xl sm:text-3xl font-black tracking-tight text-[var(--text-1)]">Edge Guardian</h1>
+          {!embedded && <h1 className="hidden lg:block text-2xl sm:text-3xl font-black tracking-tight text-[var(--text-1)]">Edge Guardian</h1>}
           <p className="text-xs sm:text-sm text-[var(--text-2)] mt-1">Kiosk health, network, outage alerts and configuration.</p>
         </div>
         <div className="flex items-center gap-2.5 flex-wrap">

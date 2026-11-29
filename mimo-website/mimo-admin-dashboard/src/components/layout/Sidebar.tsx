@@ -12,7 +12,7 @@ import {
   PanelLeftOpen,
   Activity,
   Megaphone,
-  ShieldCheck, Palette,
+  ShieldCheck,
 } from 'lucide-react';
 
 export interface NavItemDef {
@@ -45,8 +45,7 @@ const NAV_CORE: NavItemDef[] = [
 // Kiosk Network and System Configuration live inside Edge Guardian as sub-tabs (GuardianPage),
 // not as separate top-level nav entries — see GuardianPage.tsx for the boundary this preserves.
 const NAV_INFRA: NavItemDef[] = [
-  { id: 'guardian',   label: 'Edge Guardian',        icon: ShieldCheck },
-  { id: 'machine-ui', label: 'My Machines',          icon: Palette },
+  { id: 'machine-ui', label: 'My Machines',          icon: ShieldCheck },
 ];
 
 const NAV_ANALYTICS: NavItemDef[] = [
@@ -78,7 +77,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     const active = activeTab === item.id;
     const isIncidents = item.id === 'incidents';
     const alertCount = isIncidents && incidentCount > 0 ? incidentCount : null;
-    const fleetBadge = item.id === 'guardian' && fleet ? `${fleet.online}/${fleet.total} online` : null;
+    const fleetBadge = item.id === 'machine-ui' && fleet ? `${fleet.online}/${fleet.total} online` : null;
 
     return (
       <button

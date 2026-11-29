@@ -421,7 +421,9 @@ function createKioskRouter(dependencies) {
           if (!destination.known || !destination.active) {
             transactionFailedError = {
               status: 400,
-              message: "Invalid printer station. Please use a machine shown on the Find a Kiosk page."
+              message: destination.known
+                ? "This machine is switched off right now. Please use another MIMO machine."
+                : "Invalid printer station. Please use a machine shown on the Find a Kiosk page."
             };
             throw new Error("TX_ABORT");
           }
