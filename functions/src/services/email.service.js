@@ -315,6 +315,7 @@ async function sendPrinterRestoredNotificationEmail({ recipient, printerName = "
 }
 
 module.exports = {
+  isLiveEmailEnvironment,
   getTransporter,
   sendRefundInitiatedAlert,
   sendWebsiteAlertEmail,
