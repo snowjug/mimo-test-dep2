@@ -89,11 +89,11 @@ function createFailureLimiter(db, { scope, limits, failureStatuses = [404, 409],
  * creation) rather than just failed/guessed attempts -- a successful request is just as costly as a
  * failed one here. Same Firestore-backed per-IP state, same fail-open-on-outage behavior as above.
  */
-function createRequestLimiter(db, { scope, limits, now = Date.now, random = Math.random }) {
+function createRequestLimiter(db, { scope, limits, now = Date.now, random = Math.random, keyFor = (req) => req.ip }) {
   const longestWindow = Math.max(...limits.map((l) => l.windowMs));
 
   return async function requestLimiter(req, res, next) {
-    const ref = db.collection(COLLECTION).doc(`${scope}_${hashIp(req.ip)}`);
+    const ref = db.collection(COLLECTION).doc(`${scope}_${hashIp(keyFor(req))}`);
     try {
       let blockedRetry = 0;
       await db.runTransaction(async (tx) => {
@@ -162,9 +162,15 @@ function createLimiters(db) {
     // Guards authenticated write/cost-bearing endpoints (uploads, orders, refunds) that have no
     // failure-based signal to key off -- a legitimate-looking flood of successful calls is still a
     // real cost/DoS risk against the Office converter and Cashfree order-creation APIs.
+    //
+    // Counted PER SIGNED-IN CUSTOMER (these routes all run after authMiddleware), not per IP: a whole campus
+    // shares one public IP on college Wi-Fi, so the old 100/hour-per-IP budget blocked everyone's uploads with
+    // 429 once a busy hour passed it (150 blocked upload attempts in 3 days, 2026-11-30), and the Cashfree
+    // webhook's internal /payment-success call (always from localhost) shared one budget for every customer.
     writeActionLimiter: createRequestLimiter(db, {
       scope: "write",
-      limits: [{ windowMs: 60 * 1000, max: 20 }, { windowMs: 60 * 60 * 1000, max: 100 }],
+      limits: [{ windowMs: 60 * 1000, max: 60 }, { windowMs: 60 * 60 * 1000, max: 400 }],
+      keyFor: (req) => (req.user && req.user.userId ? `u:${req.user.userId}` : `ip:${req.ip}`),
     }),
   };
 }

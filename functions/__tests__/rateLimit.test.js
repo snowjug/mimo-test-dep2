@@ -170,3 +170,30 @@ describe("request rate limiter (counts every call, not just failures)", () => {
     assert.ok(!db.docs.has("rate_limits/write_old"), "stale doc removed");
   });
 });
+
+// Upload/order limiter keyed per signed-in customer: a whole campus shares one public IP, so a per-IP budget
+// blocked everyone's uploads (2026-11-30). Two customers on the same IP must not share a budget.
+describe("write limiter keyed by customer, not by shared campus IP", () => {
+  const call = async (limiter, userId, ip = "10.0.0.1") => {
+    const res = { code: 200, headers: {}, status(c) { this.code = c; return this; }, json() { return this; }, set(k, v) { this.headers[k] = v; return this; } };
+    let passed = false;
+    await limiter({ ip, user: userId ? { userId, id: userId } : undefined }, res, () => { passed = true; });
+    return passed ? 200 : res.code;
+  };
+  it("one customer hitting the limit does not block another customer on the same IP", async () => {
+    const limiter = createRequestLimiter(fakeDb(), {
+      scope: "write", limits: LIMITS, random: () => 1,
+      keyFor: (req) => (req.user && req.user.userId ? `u:${req.user.userId}` : `ip:${req.ip}`),
+    });
+    for (let i = 0; i < 3; i++) assert.strictEqual(await call(limiter, "asha"), 200);
+    assert.strictEqual(await call(limiter, "asha"), 429, "the busy customer is still limited");
+    assert.strictEqual(await call(limiter, "ravi"), 200, "a classmate on the same campus IP can still upload");
+  });
+  it("the production write limiter really is keyed per customer", async () => {
+    const { createLimiters } = require("../src/middleware/rateLimit");
+    const { writeActionLimiter } = createLimiters(fakeDb());
+    for (let i = 0; i < 60; i++) assert.strictEqual(await call(writeActionLimiter, "asha"), 200);
+    assert.strictEqual(await call(writeActionLimiter, "asha"), 429);
+    assert.strictEqual(await call(writeActionLimiter, "ravi"), 200);
+  });
+});
