@@ -92,6 +92,14 @@ test.describe("what a successful paid checkout does", () => {
     assert.ok(call.config.headers["x-client-id"] && call.config.headers["x-api-version"]);
   });
 
+  test("Telegram orders return to the Mini App; any other returnTo value keeps the website return URL", async () => {
+    await checkout({ returnTo: "telegram" });
+    assert.strictEqual(cashfreeCalls()[0].body.order_meta.return_url, "https://printmimo.tech/tg?order_id={order_id}");
+    seed();
+    await checkout({ returnTo: "https://evil.example/steal" });
+    assert.strictEqual(cashfreeCalls()[0].body.order_meta.return_url, "https://printmimo.tech/payment-verify?order_id={order_id}");
+  });
+
   test("customer details come from the user profile: last 10 digits of the phone, name precedence, e-mail", async () => {
     seed({ user: { mobileNumber: "+91 98765-43210", name: "Asha", username: "ignored", email: "asha@example.com" } });
     await checkout({});

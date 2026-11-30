@@ -43,7 +43,8 @@ const docRef = (col, id) => ({
   get: async () => ({ exists: false, data: () => ({}) }),
 });
 const orderDoc = { ref: docRef("orders", "o1"), data: () => ({}) };
-const jobDoc = { ref: docRef("print_jobs", "j1"), data: () => ({ pageCount: 3, status: state.jobStatus }) };
+// printCode on the job is what the duplicate-code guard now checks (it reads the order's jobs, no index needed).
+const jobDoc = { ref: docRef("print_jobs", "j1"), data: () => ({ pageCount: 3, status: state.jobStatus, printCode: state.existingCode ? "1234" : null }) };
 const refundDoc = { ref: docRef("refunds", "r1"), data: () => ({}) };
 const txnDoc = { ref: docRef("payment_transactions", "t1"), data: () => ({}) };
 const db = {
