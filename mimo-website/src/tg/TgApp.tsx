@@ -30,6 +30,12 @@ api.interceptors.request.use((c) => {
   if (t) c.headers.Authorization = `Bearer ${t}`;
   return c;
 });
+// Keep the Telegram session alive too (backend sends a renewed token while the app is used).
+api.interceptors.response.use((r) => {
+  const fresh = r.headers?.['x-session-token'];
+  if (typeof fresh === 'string' && fresh.split('.').length === 3) localStorage.setItem(SESSION_KEY, fresh);
+  return r;
+});
 
 const tg: any = typeof window !== 'undefined' ? (window as any).Telegram?.WebApp : null;
 const inTelegram = Boolean(tg && tg.initData);

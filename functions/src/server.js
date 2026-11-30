@@ -9,7 +9,8 @@ const { adminOriginGuard } = require("./middleware/adminOriginGuard");
 
 const app = express();
 app.set("trust proxy", 1);
-app.use(cors({ origin: true }));
+// X-Session-Token carries the renewed customer session (middleware/auth.js); browsers only expose it if listed.
+app.use(cors({ origin: true, exposedHeaders: ["X-Session-Token"] }));
 // Keep the exact request bytes (needed to verify webhook signatures). Cloud Functions already provides req.rawBody.
 app.use(express.json({ verify: (req, res, buf) => { if (!req.rawBody) req.rawBody = buf; } }));
 app.use(express.urlencoded({ extended: true }));

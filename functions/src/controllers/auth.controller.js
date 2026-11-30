@@ -142,9 +142,9 @@ const postGuestSession = async (req, res) => {
       mimo_coins: { balance: 0, total_earned: 0, total_used: 0 },
     });
     await userRef.update({ id: userRef.id });
-    // Short-lived on purpose: a guest's job/file retention is already 24h (same as everyone else), so a
-    // week-long token comfortably covers "come back and check the release code" without lingering forever.
-    const jwtToken = jwt.sign({ userId: userRef.id }, getSecretKey(), { expiresIn: "7d" });
+    // Same 30-day sliding session as every customer (middleware/auth.js renews it while it is being used):
+    // a 7-day guest token expired mid-use and the website replaced the guest's account with a new empty one.
+    const jwtToken = jwt.sign({ userId: userRef.id }, getSecretKey(), { expiresIn: "30d" });
     res.json({ jwtToken, name: username, userId: userRef.id, isGuest: true });
   } catch (err) {
     console.error(err);

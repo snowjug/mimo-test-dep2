@@ -23,11 +23,25 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Auto-logout user on authentication errors
+// Keep the session alive: the backend returns a renewed 30-day token in X-Session-Token while the customer is
+// using the site (functions/src/middleware/auth.js). Store it where the current token lives.
+function storeRenewedToken(headers: any) {
+  const fresh = headers?.["x-session-token"];
+  if (typeof fresh !== "string" || fresh.split(".").length !== 3) return;
+  if (sessionStorage.getItem("jwtToken") && !localStorage.getItem("jwtToken")) sessionStorage.setItem("jwtToken", fresh);
+  else localStorage.setItem("jwtToken", fresh);
+}
+
+// Sign out only when the session itself is bad (401: missing / invalid / expired token, or the account is
+// gone). A 403 means "not allowed to open this one thing" (another order, another file) and must NOT wipe the
+// customer's session: doing so replaced their account with a new empty guest and lost their print code.
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    storeRenewedToken(response.headers);
+    return response;
+  },
   (error) => {
-    if (error.response && (error.response.status === 401 || error.response.status === 403)) {
+    if (error.response && error.response.status === 401) {
       // Avoid redirect loops if they are already on the login page
       if (window.location.pathname !== '/' && window.location.pathname !== '/login' && !window.location.pathname.startsWith('/admin')) {
         localStorage.removeItem('jwtToken');

@@ -210,13 +210,16 @@ const postCashfreeWebhook = async (req, res) => {
       // Guard: only call if no print code exists yet on THIS order's jobs (scoped by orderId, not userId --
       // otherwise a customer's second/future order would be silently skipped because an earlier order of theirs
       // already carries a printCode). postPaymentSuccess itself uses the same orderId scoping.
-      const existingCodeCheck = await db.collection("print_jobs")
-        .where("orderId", "==", orderId)
-        .where("printCode", "!=", null)
-        .limit(1)
-        .get();
+      // Equality filter only, then check printCode in code: the old `printCode != null` filter needed a composite
+      // index (orderId + printCode) which is missing in production, so this webhook crashed with
+      // FAILED_PRECONDITION and the server never generated the code itself (2026-11-30). An order has few jobs.
+      const orderJobsSnap = await db.collection("print_jobs").where("orderId", "==", orderId).get();
+      const codeAlreadyIssued = orderJobsSnap.docs.some((d) => {
+        const c = d.data().printCode;
+        return c !== undefined && c !== null && c !== "";
+      });
 
-      if (existingCodeCheck.empty) {
+      if (!codeAlreadyIssued) {
         try {
           const dummyToken = jwt.sign({ userId }, getSecretKey(), { expiresIn: "1h" });
           const webhookReqBody = { orderId };
