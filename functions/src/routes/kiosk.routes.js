@@ -787,6 +787,95 @@ function createKioskRouter(dependencies) {
     }
   });
 
+  // ================= 6. KIOSK: REPORT TONER RESET COMPLETION =================
+  // Invoked by the Pi after safely executing handle_toner_reset_command() on an idle B&W printer.
+  // Updates printer_maintenance with the physical machine verification result and notifies visionprintt@gmail.com
+  // if no email was sent yet (e.g. CLI run) or if Brother firmware still reports a physical empty/replace halt.
+  router.post("/report-toner-reset", async (req, res) => {
+    try {
+      const { kioskId, printerKey, printerName, commandId, secret, status, detail, panelMessage, supplyState, pageCount } = req.body || {};
+      const expectedSecret = process.env.INTERNAL_WEBHOOK_SECRET || "mimo_secret_123";
+      if (!secretsMatch(secret, expectedSecret)) {
+        return res.status(403).json({ error: "Invalid webhook secret" });
+      }
+
+      const targetKiosk = kioskId || "SV-002";
+      const targetKey = printerKey || (targetKiosk === "SV-002" ? "SV-002-BW" : targetKiosk);
+      const targetPrinter = printerName || targetKey;
+      const resetStatus = status || "done";
+      const now = admin.firestore.FieldValue.serverTimestamp();
+      const docId = commandId ? String(commandId) : `toner_${targetKiosk}_${Date.now()}`;
+
+      try {
+        await db.collection("printer_maintenance").doc(docId).set({
+          commandId: commandId || null,
+          kioskId: targetKiosk,
+          printerKey: targetKey,
+          printerName: targetPrinter,
+          type: "toner_reset",
+          status: resetStatus,
+          detail: detail || "Toner reset executed on machine",
+          panelMessage: panelMessage || null,
+          supplyState: supplyState || null,
+          pageCount: Number.isFinite(Number(pageCount)) ? Number(pageCount) : null,
+          completedAt: now,
+        }, { merge: true });
+      } catch (dbErr) {
+        console.error("[REPORT-TONER-RESET] Failed to record in DB:", dbErr.message || dbErr);
+      }
+
+      const requiresAttentionEmail = resetStatus === "failed" || supplyState === "empty" || !commandId;
+      if (requiresAttentionEmail) {
+        try {
+          const { isLiveEmailEnvironment } = require("../services/email.service");
+          const machines = await loadMachinesMap(db);
+          const kioskName = machines.get(targetKiosk)?.name || targetKiosk;
+          const subject = supplyState === "empty"
+            ? `MIMO Toner Reset Physical Action Needed - ${targetKiosk}`
+            : resetStatus === "failed"
+              ? `MIMO Toner Reset Failed - ${targetKiosk}`
+              : `MIMO Toner Reset Done - ${targetKiosk}`;
+          const text =
+            `MIMO B&W Toner Reset Physical Report\n` +
+            `=====================================\n\n` +
+            `Kiosk: ${targetKiosk} (${kioskName})\n` +
+            `Printer ID: ${targetKey}\n` +
+            `Printer: ${targetPrinter}\n` +
+            `Status: ${resetStatus}\n` +
+            `Physical LCD Panel: ${panelMessage || "Normal / Ready"}\n` +
+            `Page Counter: ${pageCount !== undefined && pageCount !== null ? pageCount : "Unknown"}\n` +
+            `Details: ${detail || "Toner reset completed cleanly without disturbing customer prints."}\n`;
+          if (isLiveEmailEnvironment()) {
+            const transporter = getTransporter();
+            await transporter.sendMail({
+              from: '"Mimo Printing" <visionprintt@gmail.com>',
+              to: "visionprintt@gmail.com",
+              subject,
+              text,
+            });
+          } else {
+            await db.collection("email_notifications").doc(`toner_report_${docId}`).set({
+              type: "TONER_RESET_REPORT",
+              kioskId: targetKiosk,
+              printerKey: targetKey,
+              subject,
+              body: text,
+              status: "MOCKED_SAFE_ENV",
+              createdAt: new Date().toISOString(),
+            }).catch(() => {});
+          }
+        } catch (mailErr) {
+          console.error("[REPORT-TONER-RESET] Email sending failed:", mailErr.message || mailErr);
+        }
+      }
+
+      return res.json({ success: true, status: resetStatus });
+    } catch (err) {
+      console.error("[REPORT-TONER-RESET] Unexpected error:", err);
+      return res.status(500).json({ error: "Failed to process toner reset status" });
+    }
+  });
+
   return router;
 }
 

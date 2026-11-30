@@ -565,11 +565,11 @@ const hardwareFor = (hardware, kioskId) =>
         paperPct: paperLevel === null ? null : Math.max(0, Math.min(100, Math.round((paperLevel / capacity) * 100))),
         tonerLevel: p.tonerLevel === undefined ? null : num0(p.tonerLevel),
         inkLevel: p.inkLevel === undefined ? null : num0(p.inkLevel),
+        tonerResetAt: A.iso(A.toMillis(p.tonerResetAt)),
       };
     });
 
-/** Latest admin restart request for a kiosk, as the Kiosk Network page shows it. */
-const restartView = (c) => (c && (!c.action || c.action === "reboot") ? {
+const commandView = (c, matches) => (c && matches(c) ? {
   status: c.status || null,
   message: c.message || null,
   requestedAt: A.iso(A.toMillis(c.requestedAt)),
@@ -577,14 +577,14 @@ const restartView = (c) => (c && (!c.action || c.action === "reboot") ? {
   completedAt: A.iso(A.toMillis(c.completedAt)),
 } : null);
 
+/** Latest admin restart request for a kiosk, as the Kiosk Network page shows it. */
+const restartView = (c) => commandView(c, (doc) => !doc.action || doc.action === "reboot");
+
 /** Latest admin colour printhead clean request for a kiosk. */
-const cleanView = (c) => (c && c.action === "clean_color_head" ? {
-  status: c.status || null,
-  message: c.message || null,
-  requestedAt: A.iso(A.toMillis(c.requestedAt)),
-  updatedAt: A.iso(A.toMillis(c.updatedAt)),
-  completedAt: A.iso(A.toMillis(c.completedAt)),
-} : null);
+const cleanView = (c) => commandView(c, (doc) => doc.action === "clean_color_head");
+
+/** Latest admin toner reset request for a kiosk. */
+const tonerResetView = (c) => commandView(c, (doc) => doc.action === "reset_toner");
 
 
 async function loadKiosks(range) {
@@ -657,6 +657,7 @@ async function loadKiosks(range) {
       stats: { jobs: stats.jobs, completed: stats.completed, failed: stats.failed, pages: stats.pages, revenue: stats.revenue },
       restart: restartView(commandById.get(id)),
       cleaning: cleanView(commandById.get(id)),
+      tonerReset: tonerResetView(commandById.get(id)),
     };
   });
   return kiosks;

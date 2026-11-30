@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Printer, Wifi, WifiOff, Loader2, PackagePlus, Droplets, Power, Sparkles, Eye, EyeOff, Tv } from 'lucide-react';
+import { Printer, Wifi, WifiOff, Loader2, PackagePlus, Droplets, Power, Sparkles, Eye, EyeOff, Tv, RotateCcw } from 'lucide-react';
 import api from '../../api';
 import { useRange } from '../../context/RangeContext';
 import { useLiveQuery, errorMessage } from '../../hooks/useLiveQuery';
@@ -9,9 +9,8 @@ import { LiveIndicator } from '../../components/ui/LiveIndicator';
 import { ErrorBanner } from '../../components/insights/InsightBits';
 import { LevelBar } from '../../components/ui/shared';
 import { describeRange } from '../../lib/dateRange';
-import { inr, timeAgo, statFontSize } from '../../lib/format';
-import type { KioskLive, KioskRestart, KioskCleaning, PrinterInfo } from '../../types/insights.types';
-import { clockTime } from '../../lib/format';
+import { inr, timeAgo, statFontSize, clockTime } from '../../lib/format';
+import type { KioskLive, KioskRestart, KioskCleaning, KioskTonerReset, PrinterInfo } from '../../types/insights.types';
 
 const RESTART_LABEL: Record<string, string> = {
   pending: 'Restart requested',
@@ -23,19 +22,6 @@ const RESTART_LABEL: Record<string, string> = {
 };
 const RESTART_RUNNING = ['pending', 'waiting_idle', 'rebooting'];
 
-const RestartStatus: React.FC<{ r: KioskRestart }> = ({ r }) => {
-  if (!r.status) return null;
-  const tone = r.status === 'done' ? 'text-emerald-600' : r.status === 'failed' || r.status === 'expired' ? 'text-rose-600' : 'text-amber-600';
-  return (
-    <p className={`mt-1 text-xs ${tone}`}>
-      {RESTART_RUNNING.includes(r.status) && <Loader2 size={11} className="inline animate-spin mr-1 -mt-0.5" />}
-      <span className="font-bold">{RESTART_LABEL[r.status] ?? r.status}</span>
-      {r.message && !['pending', 'waiting_idle'].includes(r.status) && <span className="text-[var(--text-2)]"> · {r.message}</span>}
-      <span className="text-[var(--text-3)]"> · {clockTime(r.completedAt || r.updatedAt || r.requestedAt)}</span>
-    </p>
-  );
-};
-
 const CLEANING_LABEL: Record<string, string> = {
   pending: 'Colour clean requested',
   waiting_idle: 'Waiting for customer print to finish',
@@ -45,18 +31,54 @@ const CLEANING_LABEL: Record<string, string> = {
 };
 const CLEANING_RUNNING = ['pending', 'waiting_idle', 'cleaning'];
 
-const CleanStatus: React.FC<{ c: KioskCleaning }> = ({ c }) => {
-  if (!c.status) return null;
-  const tone = c.status === 'done' ? 'text-emerald-600' : c.status === 'failed' ? 'text-rose-600' : 'text-indigo-600';
+const TONER_RESET_LABEL: Record<string, string> = {
+  pending: 'Toner reset requested',
+  waiting_idle: 'Waiting for customer print to finish',
+  resetting_toner: 'Resetting toner on printer…',
+  done: 'Toner reset complete',
+  failed: 'Toner reset failed',
+  expired: 'Toner reset expired',
+};
+const TONER_RESET_RUNNING = ['pending', 'waiting_idle', 'resetting_toner'];
+
+interface CommandView {
+  status: string | null;
+  message: string | null;
+  requestedAt: string | null;
+  updatedAt: string | null;
+  completedAt: string | null;
+}
+
+const CommandStatusLine: React.FC<{
+  cmd: CommandView;
+  labels: Record<string, string>;
+  running: string[];
+  activeTone?: string;
+}> = ({ cmd, labels, running, activeTone = 'text-amber-600' }) => {
+  if (!cmd.status) return null;
+  const isFailure = cmd.status === 'failed' || cmd.status === 'expired';
+  const tone = cmd.status === 'done' ? 'text-emerald-600' : isFailure ? 'text-rose-600' : activeTone;
   return (
     <p className={`mt-1 text-xs ${tone}`}>
-      {CLEANING_RUNNING.includes(c.status) && <Loader2 size={11} className="inline animate-spin mr-1 -mt-0.5" />}
-      <span className="font-bold">{CLEANING_LABEL[c.status] ?? c.status}</span>
-      {c.message && !['pending', 'waiting_idle'].includes(c.status) && <span className="text-[var(--text-2)]"> · {c.message}</span>}
-      <span className="text-[var(--text-3)]"> · {clockTime(c.completedAt || c.updatedAt || c.requestedAt)}</span>
+      {running.includes(cmd.status) && <Loader2 size={11} className="inline animate-spin mr-1 -mt-0.5" />}
+      <span className="font-bold">{labels[cmd.status] ?? cmd.status}</span>
+      {cmd.message && !['pending', 'waiting_idle'].includes(cmd.status) && <span className="text-[var(--text-2)]"> · {cmd.message}</span>}
+      <span className="text-[var(--text-3)]"> · {clockTime(cmd.completedAt || cmd.updatedAt || cmd.requestedAt)}</span>
     </p>
   );
 };
+
+const RestartStatus: React.FC<{ r: KioskRestart }> = ({ r }) => (
+  <CommandStatusLine cmd={r} labels={RESTART_LABEL} running={RESTART_RUNNING} />
+);
+
+const CleanStatus: React.FC<{ c: KioskCleaning }> = ({ c }) => (
+  <CommandStatusLine cmd={c} labels={CLEANING_LABEL} running={CLEANING_RUNNING} activeTone="text-indigo-600" />
+);
+
+const TonerResetStatus: React.FC<{ t: KioskTonerReset }> = ({ t }) => (
+  <CommandStatusLine cmd={t} labels={TONER_RESET_LABEL} running={TONER_RESET_RUNNING} activeTone="text-blue-600" />
+);
 
 
 /** Live machine status. Online = the Raspberry Pi sent a heartbeat in the last 5 minutes. */
@@ -91,7 +113,8 @@ export const KiosksPage: React.FC = () => {
 
   const [confirmClean, setConfirmClean] = useState<KioskLive | null>(null);
   const [cleaningActive, setCleaningActive] = useState(false);
-
+  const [confirmTonerReset, setConfirmTonerReset] = useState<{ kiosk: KioskLive; printer: PrinterInfo; supply: number } | null>(null);
+  const [tonerResetting, setTonerResetting] = useState(false);
 
   const requestClean = async () => {
     if (!confirmClean) return;
@@ -106,6 +129,24 @@ export const KiosksPage: React.FC = () => {
       setConfirmClean(null);
     } finally {
       setCleaningActive(false);
+    }
+  };
+
+  const requestTonerReset = async () => {
+    if (!confirmTonerReset) return;
+    setTonerResetting(true);
+    setActionError('');
+    try {
+      await api.post(`/admin/kiosks/${encodeURIComponent(confirmTonerReset.kiosk.kioskId)}/reset-toner`, {
+        printerKey: confirmTonerReset.printer.key,
+      });
+      setConfirmTonerReset(null);
+      q.refresh();
+    } catch (err) {
+      setActionError(errorMessage(err));
+      setConfirmTonerReset(null);
+    } finally {
+      setTonerResetting(false);
     }
   };
 
@@ -188,6 +229,7 @@ export const KiosksPage: React.FC = () => {
               )}
               {k.restart && <RestartStatus r={k.restart} />}
               {k.cleaning && <CleanStatus c={k.cleaning} />}
+              {k.tonerReset && <TonerResetStatus t={k.tonerReset} />}
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
               <a
@@ -245,10 +287,20 @@ export const KiosksPage: React.FC = () => {
                           {busy === `${p.key}:paper` ? <Loader2 size={12} className="animate-spin" /> : <PackagePlus size={12} />} Paper refilled ({p.paperCapacity})
                         </button>
                       )}
-                      {supply !== null && (
+                      {supply !== null && p.type === 'color' && (
                         <button type="button" disabled={busy !== null} onClick={() => restock(p, 'supply')}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold border border-[var(--border)] text-[var(--text-2)] hover:bg-[var(--surface-2)] cursor-pointer disabled:opacity-50">
-                          {busy === `${p.key}:supply` ? <Loader2 size={12} className="animate-spin" /> : <Droplets size={12} />} {p.type === 'color' ? 'Ink' : 'Toner'} refilled
+                          {busy === `${p.key}:supply` ? <Loader2 size={12} className="animate-spin" /> : <Droplets size={12} />} Ink refilled
+                        </button>
+                      )}
+                      {supply !== null && p.type !== 'color' && (
+                        <button
+                          type="button"
+                          disabled={busy !== null || tonerResetting || (!!k.tonerReset?.status && TONER_RESET_RUNNING.includes(k.tonerReset.status))}
+                          onClick={() => setConfirmTonerReset({ kiosk: k, printer: p, supply })}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold border border-blue-500/30 text-blue-600 hover:bg-blue-500/10 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          {tonerResetting && confirmTonerReset?.printer.key === p.key ? <Loader2 size={12} className="animate-spin" /> : <RotateCcw size={12} />} Reset Toner
                         </button>
                       )}
                     </div>
@@ -332,6 +384,43 @@ export const KiosksPage: React.FC = () => {
               <button type="button" onClick={requestClean} disabled={cleaningActive}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50">
                 {cleaningActive ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} Clean Printhead Now
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {confirmTonerReset && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn" role="dialog" aria-modal="true">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
+            <div className="flex items-center gap-2">
+              <RotateCcw size={18} className="text-blue-500" />
+              <h3 className="font-bold text-base text-[var(--text-1)]">
+                Reset Toner on {confirmTonerReset.kiosk.name} ({confirmTonerReset.printer.key})?
+              </h3>
+            </div>
+            <p className="text-xs text-[var(--text-2)]">
+              Current indicator: <span className="font-bold text-[var(--text-1)]">{confirmTonerReset.supply}%</span>
+              {confirmTonerReset.printer.panelMessage && (
+                <> · Printer panel: <span className="font-mono">{confirmTonerReset.printer.panelMessage}</span></>
+              )}
+            </p>
+            <ul className="text-xs text-[var(--text-2)] space-y-1.5 list-disc pl-4">
+              <li>Verifies no customer print is running (waits up to 5 minutes for active prints to finish before touching the printer).</li>
+              <li>Sends a safe CUPS/USB PJL reset command to the B&amp;W printer on the Pi, re-reads printer health, and resets the dashboard toner indicator to 100%.</li>
+              <li>Sends a confirmation email alert to <span className="font-mono">visionprintt@gmail.com</span> and records the reset in maintenance history.</li>
+              <li>Note: If Brother hardware firmware is holding a hard &quot;Replace Toner&quot; motor stop on its LCD, confirm physical cartridge/front-panel reset on-site if it stays blocked.</li>
+              {!confirmTonerReset.kiosk.online && (
+                <li className="text-amber-600 font-semibold">This kiosk is offline right now. Dashboard resets immediately and the Pi executes when it reconnects.</li>
+              )}
+            </ul>
+            <div className="pt-3 flex items-center justify-end gap-2 border-t border-[var(--border)]">
+              <button type="button" onClick={() => setConfirmTonerReset(null)}
+                className="px-4 py-2 rounded-xl border border-[var(--border)] text-xs font-bold text-[var(--text-2)] hover:bg-[var(--surface-2)] cursor-pointer">
+                Cancel
+              </button>
+              <button type="button" onClick={requestTonerReset} disabled={tonerResetting}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50">
+                {tonerResetting ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />} Reset Toner Now
               </button>
             </div>
           </div>
