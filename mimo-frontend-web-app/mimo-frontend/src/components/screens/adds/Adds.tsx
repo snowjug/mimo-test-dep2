@@ -194,6 +194,9 @@ export function Adds({ isActive, onTap, onTimeoutChange, kioskId }: AddsProps) {
             if (videoUrls.length > 0) {
               setVideos(playableOnly(videoUrls));
             }
+          } else {
+            // Admin removed every video: drop the stale in-memory playlist so the welcome screen returns.
+            setVideos([]);
           }
           if (typeof data.playSound === 'boolean') {
             setPlaySound(data.playSound);
@@ -305,6 +308,17 @@ export function Adds({ isActive, onTap, onTimeoutChange, kioskId }: AddsProps) {
               try {
                 vid.volume = 1.0;
                 vid.muted = false;
+                // Chrome pauses (rather than errors on) a video that is unmuted without prior user
+                // activation. Detect that, fall back to muted playback so the video keeps running, and
+                // log why there is no sound (kiosk needs --autoplay-policy=no-user-gesture-required).
+                window.setTimeout(() => {
+                  if (vid.isConnected && vid.paused) {
+                    console.warn("[screensaver] unmuted playback was blocked by the autoplay policy; playing muted. Launch the kiosk browser with --autoplay-policy=no-user-gesture-required to enable sound.");
+                    vid.muted = true;
+                    setIsMutedFallback(true);
+                    vid.play().catch(() => {});
+                  }
+                }, 300);
               } catch {
                 vid.muted = true;
               }
