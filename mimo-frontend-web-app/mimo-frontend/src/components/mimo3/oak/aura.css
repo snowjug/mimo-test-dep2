@@ -158,3 +158,27 @@
 .ok-aura--print .ok-aura-edge i, .ok-aura--error .ok-aura-edge i { animation-duration: 4s; }
 .ok-aura-edge::after { width: 16%; animation-duration: 4.2s; background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0)); }
 @keyframes ok-aura-wash { 0%, 100% { opacity: 0.65; transform: translate3d(0, 6%, 0); } 50% { opacity: 1; transform: translate3d(0, 0, 0); } }
+
+/* ================================= MULTI-COLOUR GLOW (2026-12-04) =================================
+   Gemini-style: blue, violet, pink and orange flowing slowly sideways in the edge line and in a soft wash that
+   fades upward (mask, painted once; only transform/opacity animate). Success stays green, errors stay red. */
+.ok-aura { height: 26%; }
+.ok-aura--calm, .ok-aura--print { --aura-wash: transparent; }
+.ok-aura--calm::after, .ok-aura--print::after {
+  content: '';
+  position: absolute;
+  left: -100%;
+  bottom: 0;
+  width: 300%;
+  height: 100%;
+  background: linear-gradient(90deg, #4C8DF6, #9B72F2, #E86FA8, #F5A25D, #4C8DF6, #9B72F2, #E86FA8, #F5A25D, #4C8DF6);
+  -webkit-mask-image: linear-gradient(0deg, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0.12) 45%, rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(0deg, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0.12) 45%, rgba(0, 0, 0, 0) 100%);
+  animation: ok-aura-flow 9s linear infinite, ok-aura-wash 4.8s ease-in-out infinite;
+}
+.ok-aura--print::after { animation-duration: 4.5s, 3s; }
+.ok-aura--calm .ok-aura-edge i, .ok-aura--print .ok-aura-edge i {
+  background: linear-gradient(90deg, #4C8DF6, #9B72F2, #E86FA8, #F5A25D, #4C8DF6, #9B72F2, #E86FA8, #F5A25D, #4C8DF6);
+}
+.ok-aura-edge { height: 5px; }
+.ok-aura-mood:not(.is-on)::after { animation-play-state: paused; }

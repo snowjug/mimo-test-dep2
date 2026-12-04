@@ -1799,3 +1799,13 @@
   box-shadow: inset 0 0 0 calc(var(--u) * 1.5) rgba(0, 0, 0, 0.06), 0 calc(var(--u) * 18) calc(var(--u) * 36) calc(var(--u) * -22) rgba(0, 0, 0, 0.22);
 }
 .ok .ok-back.ok-btn, .ok-btn--ghost { background: #F5F5F7; }
+/* No divider lines in the printing facts column; much bigger customer name. */
+.ok-facts .ok-hair { display: none; }
+.ok-hello {
+  font-size: calc(var(--u) * 124);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  margin-bottom: calc(var(--u) * 20);
+  max-width: calc(var(--u) * 860);
+}
