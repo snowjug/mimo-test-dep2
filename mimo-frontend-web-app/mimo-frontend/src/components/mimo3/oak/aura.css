@@ -6,7 +6,7 @@
   right: 0;
   bottom: 0;
   height: 38%;
-  z-index: 950; /* above the screens, below the screensaver (999) and toasts */
+  z-index: 1001; /* above the screens and the screensaver, so the glow also lives on the screensaver */
   pointer-events: none;
   overflow: hidden;
 }
@@ -134,3 +134,27 @@
   .ok-slots .ok-slot, .ok-slots .ok-slot::after, .ok-code-ok { animation: none !important; }
   .ok-slots.is-ok .ok-slot::after { opacity: 1; }
 }
+
+/* ================================= CLEAN GLOW (2026-12-04) =================================
+   Replaces the colour clouds with something calmer: a very faint wash of the mood colour rising from the bottom
+   edge, and a thin light line whose colours flow slowly sideways with a soft shimmer (Gemini / Apple-style edge
+   light). Same moods and cross-fade as above. */
+.ok-aura { height: 22%; }
+.ok-aura-cloud { display: none; }
+.ok-aura-mood::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, var(--aura-wash) 0%, rgba(255, 255, 255, 0) 100%);
+  animation: ok-aura-wash 4.8s ease-in-out infinite;
+}
+.ok-aura-mood.is-on { animation: none; }
+.ok-aura--calm    { --aura-wash: rgba(244, 167, 116, 0.16); }
+.ok-aura--print   { --aura-wash: rgba(255, 190, 92, 0.18); }
+.ok-aura--success { --aura-wash: rgba(95, 185, 138, 0.18); }
+.ok-aura--error   { --aura-wash: rgba(226, 92, 80, 0.16); }
+.ok-aura-edge { height: 4px; opacity: 0.9; }
+.ok-aura-edge i { animation-duration: 7s; }
+.ok-aura--print .ok-aura-edge i, .ok-aura--error .ok-aura-edge i { animation-duration: 4s; }
+.ok-aura-edge::after { width: 16%; animation-duration: 4.2s; background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0)); }
+@keyframes ok-aura-wash { 0%, 100% { opacity: 0.65; transform: translate3d(0, 6%, 0); } 50% { opacity: 1; transform: translate3d(0, 0, 0); } }

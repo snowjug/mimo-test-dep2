@@ -1772,3 +1772,30 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ================================= CLEAN WHITE (2026-12-04) =================================
+   Premium kiosk look: plain white canvas, black type, one apricot accent, no texture, no side light line.
+   Overrides the linen/oak treatment above without touching layout. */
+.ok { background: #FFFFFF; }
+.ok-bg { display: none; }
+.ok-seam { display: none; }
+.ok-glass { box-shadow: 0 calc(var(--u) * 30) calc(var(--u) * 80) calc(var(--u) * -40) rgba(20, 20, 20, 0.28); }
+
+/* Screensaver: white, a big black clock, the brand and one call to action. */
+.ok.ok-saver { background: #FFFFFF; }
+.ok-saver-glass { background: transparent !important; box-shadow: none !important; border: 0 !important; }
+.ok-saver-glass::before, .ok-saver-glass::after, .ok-saver .ok-sheen, .ok-saver .ok-ghost, .ok-saver-pool { display: none !important; }
+.ok-saver .ok-mark, .ok-mark--light { color: var(--ink); }
+.ok-saver-clock { color: var(--ink); }
+.ok-saver-ampm, .ok-saver-date { color: #6E6E73; }
+.ok-saver-cta { color: var(--ink); }
+/* Screensaver centred like a premium standby screen. */
+.ok-saver .ok-mark { left: 50%; transform: translate3d(-50%, 0, 0); top: calc(var(--u) * 110); }
+.ok-saver-clock { left: 50%; transform: translate3d(-50%, -54%, 0); text-align: center; display: flex; flex-direction: column; align-items: center; }
+.ok-saver-cta { left: 50%; transform: translate3d(-50%, 0, 0); bottom: calc(var(--u) * 150); }
+/* Neutral code slots and controls on white (no cream). */
+.ok-slot {
+  background: #F5F5F7;
+  box-shadow: inset 0 0 0 calc(var(--u) * 1.5) rgba(0, 0, 0, 0.06), 0 calc(var(--u) * 18) calc(var(--u) * 36) calc(var(--u) * -22) rgba(0, 0, 0, 0.22);
+}
+.ok .ok-back.ok-btn, .ok-btn--ghost { background: #F5F5F7; }

@@ -132,7 +132,7 @@ export const Mimo3MainScreen: React.FC<Mimo3MainScreenProps> = ({ isActive, onNe
           documents.
         </h1>
         <p className="ok-lead ok-in" style={d(0.2)}>
-          Have your 4-digit print code ready.
+          Have your 4-digit MIMO code ready.
         </p>
 
         <div

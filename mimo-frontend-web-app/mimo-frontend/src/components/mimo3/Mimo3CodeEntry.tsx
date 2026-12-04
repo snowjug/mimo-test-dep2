@@ -57,7 +57,7 @@ const OakKeypad = memo(function OakKeypad({
           onClick={onSubmit}
           id="keypad-btn-submit"
           disabled={!ready}
-          aria-label="Submit print code"
+          aria-label="Submit MIMO code"
           className={`ok-key ok-key--go${ready ? ' is-ready' : ''}`}
         >
           {loading ? (
@@ -156,13 +156,10 @@ export const Mimo3CodeEntry: React.FC<Mimo3CodeEntryProps> = ({
       <OakMark />
 
       <section className="ok-code-copy">
-        <p className="ok-eyebrow ok-in" style={{ '--d': '0.02s' } as React.CSSProperties}>
-          Print code
-        </p>
         <h2 className="ok-h1 ok-in" style={{ '--d': '0.08s' } as React.CSSProperties}>
           Enter your
           <br />
-          print code
+          MIMO code
         </h2>
         <p className="ok-lead ok-in" style={{ '--d': '0.14s' } as React.CSSProperties}>
           Your code is on your phone, or on the MIMO website after payment.
