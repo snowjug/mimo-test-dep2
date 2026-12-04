@@ -218,3 +218,5 @@
 }
 .ok-aura-edge { height: 10px; }
 .ok-aura--calm .ok-aura-edge i, .ok-aura--print .ok-aura-edge i { box-shadow: 0 -18px 48px 14px rgba(142, 92, 255, 0.55); }
+/* No edge line: only the moving gradient glow. */
+.ok-aura-edge { display: none !important; }
