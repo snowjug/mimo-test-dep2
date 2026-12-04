@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, memo } from 'react';
 import { ArrowLeft, ArrowRight, Backspace, CircleNotch, WarningCircle } from '@phosphor-icons/react';
 import { OakScreen, OakMark, OakSeam, icon } from './oak/OakShell';
+import { oakSound } from './oak/oakSound';
 import { Mimo3XmasCodeEntry } from '../festive/christmas/screens/mimo3/Mimo3XmasCodeEntry';
 
 interface Mimo3CodeEntryProps {
@@ -94,6 +95,8 @@ export const Mimo3CodeEntry: React.FC<Mimo3CodeEntryProps> = ({
 
   const handleNumClick = (val: string) => {
     if (loading) return;
+    if (val === 'del') oakSound.tap();
+    else if (code.length < 4) oakSound.key();
     if (val === 'del') {
       setCode((prev) => prev.slice(0, -1));
     } else if (code.length < 4) {
@@ -103,6 +106,7 @@ export const Mimo3CodeEntry: React.FC<Mimo3CodeEntryProps> = ({
 
   const handleSubmit = async () => {
     if (code.length !== 4 || loading) return;
+    oakSound.tap();
     try {
       setLoading(true);
       await onSuccess();

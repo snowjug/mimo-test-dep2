@@ -190,15 +190,16 @@
   align-items: center;
   gap: calc(var(--u) * 12);
   font-family: var(--f-display);
-  font-weight: 700;
-  font-size: calc(var(--u) * 34);
-  letter-spacing: 0.16em;
+  font-weight: 800;
+  font-size: calc(var(--u) * 58);
+  letter-spacing: 0.14em;
+  line-height: 1;
   color: var(--ink);
   pointer-events: none;
 }
 .ok-mark i {
-  width: calc(var(--u) * 10);
-  height: calc(var(--u) * 10);
+  width: calc(var(--u) * 15);
+  height: calc(var(--u) * 15);
   border-radius: 50%;
   background: linear-gradient(135deg, #E9EBEC, #8E9496);
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
@@ -1754,4 +1755,20 @@
     opacity: 1;
     transform: translate3d(0, 60%, 0);
   }
+}
+
+/* Customer's name, big enough to read from a step back (printing + done screens). */
+.ok-hello {
+  display: block;
+  font-family: var(--f-display);
+  font-size: calc(var(--u) * 64);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  margin-bottom: calc(var(--u) * 18);
+  max-width: calc(var(--u) * 820);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

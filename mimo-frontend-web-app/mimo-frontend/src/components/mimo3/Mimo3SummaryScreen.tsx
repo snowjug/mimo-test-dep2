@@ -100,6 +100,8 @@ export const Mimo3SummaryScreen: React.FC<Mimo3SummaryScreenProps> = ({
 
   // ---- "Oak & Light" presentation (default theme) ----
   const sheets = (jobData?.pages || 1) * (jobData?.copies || 1);
+  const firstName = String(jobData?.userName || '').trim().split(/\s+/)[0];
+  const showName = Boolean(firstName) && !/^(customer|guest|mimo|user|demo)$/i.test(firstName) && !/^WA$/i.test(firstName);
   const isColour = /colou?r/i.test(jobData?.mode || '');
 
   return (
@@ -107,6 +109,11 @@ export const Mimo3SummaryScreen: React.FC<Mimo3SummaryScreenProps> = ({
       <OakMark />
 
       <section className="ok-done-copy">
+        {showName && (
+          <p className="ok-hello ok-in" style={{ '--d': '0.02s' } as React.CSSProperties}>
+            Thanks, {firstName}!
+          </p>
+        )}
         <p className="ok-eyebrow ok-in" style={{ '--d': '0.05s' } as React.CSSProperties}>
           <span className="ok-tick">
             <Check {...icon(22)} weight="bold" />

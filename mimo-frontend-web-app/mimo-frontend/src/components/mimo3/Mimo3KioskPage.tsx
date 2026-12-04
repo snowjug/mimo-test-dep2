@@ -9,6 +9,7 @@ import { Mimo3CodeEntry } from './Mimo3CodeEntry';
 import { Mimo3PrintingScreen } from './Mimo3PrintingScreen';
 import { Mimo3SummaryScreen } from './Mimo3SummaryScreen';
 import { Mimo3ErrorScreen } from './Mimo3ErrorScreen';
+import { oakSound } from './oak/oakSound';
 
 export type Mimo3ScreenState =
   | 'main-interface'
@@ -36,28 +37,9 @@ const BACKEND_URL = 'https://api-upqxuj7evq-uc.a.run.app';
  * Provides instant tactile feedback on physical capacitive touchscreens.
  */
 function playTactileClick() {
-  try {
-    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(800, ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(300, ctx.currentTime + 0.02);
-
-    gain.gain.setValueAtTime(0.08, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.02);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-
-    osc.start();
-    osc.stop(ctx.currentTime + 0.02);
-  } catch {
-    // Graceful fallback if audio context is blocked
-  }
+  // Soft "tock" from the shared 3.0 sound engine (oak/oakSound.ts); the old version opened a new AudioContext
+  // on every tap, which went silent once Chrome's limit was reached.
+  oakSound.tap();
 }
 
 export const Mimo3KioskPage: React.FC<Mimo3KioskPageProps> = ({ kioskId = 'SV-003' }) => {
@@ -72,6 +54,11 @@ export const Mimo3KioskPage: React.FC<Mimo3KioskPageProps> = ({ kioskId = 'SV-00
   const [code, setCode] = useState('');
   // Admin "Refresh all machines" may only reload this kiosk while it is idle on the welcome screen.
   useEffect(() => { setThemeCanReload(currentScreen === 'main-interface' && code === ''); }, [currentScreen, code]);
+  // Outcome sounds: bell chime when the print is done, gentle falling tone when it failed.
+  useEffect(() => {
+    if (currentScreen === 'summary-screen') oakSound.success();
+    else if (currentScreen === 'system-error-screen') oakSound.error();
+  }, [currentScreen]);
   const [jobData, setJobData] = useState<JobData | null>(null);
   const [printStatus, setPrintStatus] = useState<'idle' | 'printing' | 'completed'>('idle');
   const [printError, setPrintError] = useState<string | undefined>(undefined);
@@ -400,7 +387,7 @@ export const Mimo3KioskPage: React.FC<Mimo3KioskPageProps> = ({ kioskId = 'SV-00
       <Mimo3MainScreen
         isActive={currentScreen === 'main-interface' && kioskTheme !== 'christmas' && !showScreensaver}
         onNext={() => {
-          playTactileClick();
+          // the swipe itself plays the unlock whoosh + chime (Mimo3MainScreen)
           setCurrentScreen('code-entry-screen');
         }}
         kioskId={activeKioskId}

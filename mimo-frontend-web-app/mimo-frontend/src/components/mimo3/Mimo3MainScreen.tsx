@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, CaretRight } from '@phosphor-icons/react';
 import { OakScreen, OakMark, OakSeam, OakSheet, OakClock, icon } from './oak/OakShell';
+import { oakSound } from './oak/oakSound';
 
 interface Mimo3MainScreenProps {
   isActive: boolean;
@@ -76,6 +77,7 @@ export const Mimo3MainScreen: React.FC<Mimo3MainScreenProps> = ({ isActive, onNe
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (unlockedRef.current) return;
     e.currentTarget.setPointerCapture(e.pointerId);
+    oakSound.grab();
     dragStart.current = { pointerX: e.clientX, thumbX: xRef.current };
     trackRef.current?.classList.add('is-dragging');
   };
@@ -97,6 +99,7 @@ export const Mimo3MainScreen: React.FC<Mimo3MainScreenProps> = ({ isActive, onNe
       unlockedRef.current = true;
       paint(max);
       setIsUnlocked(true);
+      oakSound.unlock();
       window.setTimeout(onNext, 320);
     } else {
       paint(0);

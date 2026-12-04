@@ -210,7 +210,7 @@ export const Mimo3PrintingScreen: React.FC<Mimo3PrintingScreenProps> = ({
       <OakMark />
 
       <section className="ok-print-copy" aria-live="polite">
-        <p className="ok-eyebrow ok-in" style={{ '--d': '0.02s' } as React.CSSProperties}>
+        <p className={`${greet === 'Printing' ? 'ok-eyebrow' : 'ok-hello'} ok-in`} style={{ '--d': '0.02s' } as React.CSSProperties}>
           {greet}
         </p>
         <div className="ok-pct ok-in" style={{ '--d': '0.08s' } as React.CSSProperties} aria-label={`${pct} percent`}>
