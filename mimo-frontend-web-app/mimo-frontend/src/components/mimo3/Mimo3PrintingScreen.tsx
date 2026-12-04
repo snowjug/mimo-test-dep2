@@ -227,11 +227,6 @@ export const Mimo3PrintingScreen: React.FC<Mimo3PrintingScreenProps> = ({
           </span>
           <small>%</small>
         </div>
-        <div className="ok-pbar" aria-hidden>
-          <span className="ok-pbar-fill" style={{ transform: `scaleX(${Math.max(0.02, frac)})` }}>
-            {!done && <i />}
-          </span>
-        </div>
         <p className="ok-print-status">{status}</p>
       </section>
 

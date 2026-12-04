@@ -1951,3 +1951,10 @@
 .ok-mark i { display: none; }
 .ok-print-right .ok-print-status { justify-content: flex-end; }
 .ok-print-right .ok-pct, .ok-print-right .ok-pct-val { color: var(--ink); -webkit-text-fill-color: var(--ink); background: none; opacity: 1; }
+/* A little more cream everywhere. */
+.ok, .ok.ok-saver { background: #F6EBD6; }
+.ok-slot, .ok .ok-key--del, .ok .ok-key--go, .ok .ok-back.ok-btn, .ok-btn--ghost { background: #EEDFC4; }
+.ok .ok-key, .ok-swipe { background: #FFFBF3; }
+.ok-print-right .ok-print-status { margin-top: calc(var(--u) * 10); }
+.ok-print-right .ok-pct-val { animation: ok-tick-solid 0.3s var(--ease-out) both; }
+@keyframes ok-tick-solid { from { transform: translate3d(0, 5%, 0); } }
