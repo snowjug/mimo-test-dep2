@@ -19,7 +19,7 @@ const WAVE = 'M0 100 Q 360 30 720 100 T 1440 100 T 2160 100 T 2880 100 V 200 H 0
 const WAVE_FILL: Record<AuraMood, string> = {
   calm: 'url(#okWaveGrad)',
   print: 'url(#okWaveGrad)',
-  success: '#3CC878',
+  success: 'url(#okWaveGold)',
   error: '#F0463C',
 };
 
@@ -37,6 +37,13 @@ export const OakAura: React.FC<{ mood: AuraMood }> = ({ mood }) => (
           <stop offset="0.75" stopColor="#FF4FA3" />
           <stop offset="0.875" stopColor="#FF9A3D" />
           <stop offset="1" stopColor="#3D7BFF" />
+        </linearGradient>
+        <linearGradient id="okWaveGold" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="2880" y2="0">
+          <stop offset="0" stopColor="#F2A93B" />
+          <stop offset="0.25" stopColor="#FFD27A" />
+          <stop offset="0.5" stopColor="#F2A93B" />
+          <stop offset="0.75" stopColor="#FFD27A" />
+          <stop offset="1" stopColor="#F2A93B" />
         </linearGradient>
       </defs>
     </svg>

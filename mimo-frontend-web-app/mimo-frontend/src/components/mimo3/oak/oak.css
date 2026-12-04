@@ -1817,3 +1817,6 @@
 .ok, .ok.ok-saver { background: #FAF3E6; }
 .ok-slot { background: #F2E8D6; }
 .ok .ok-back.ok-btn, .ok-btn--ghost { background: #F2E8D6; }
+/* Screensaver brand: much bigger, no dot. */
+.ok-saver .ok-mark { font-size: calc(var(--u) * 120); letter-spacing: 0.14em; top: calc(var(--u) * 90); }
+.ok-saver .ok-mark i { display: none; }
