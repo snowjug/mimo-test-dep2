@@ -16,7 +16,7 @@
   opacity: 0;
   transition: opacity 0.9s cubic-bezier(0.16, 1, 0.3, 1);
 }
-.ok-aura-mood.is-on { opacity: 1; }
+.ok-aura-mood.is-on { opacity: 1; animation: ok-aura-breathe 3.4s ease-in-out infinite; }
 .ok-aura-mood:not(.is-on) * { animation-play-state: paused !important; }
 
 .ok-aura-cloud {
@@ -27,9 +27,9 @@
   border-radius: 50%;
   will-change: transform, opacity;
 }
-.ok-aura-cloud--a { left: -14%; animation: ok-aura-drift-a 9s ease-in-out infinite alternate; }
-.ok-aura-cloud--b { left: 22%; animation: ok-aura-drift-b 11s ease-in-out infinite alternate; }
-.ok-aura-cloud--c { left: 56%; animation: ok-aura-drift-c 13s ease-in-out infinite alternate; }
+.ok-aura-cloud--a { left: -14%; animation: ok-aura-drift-a 4.6s ease-in-out infinite alternate; }
+.ok-aura-cloud--b { left: 22%; animation: ok-aura-drift-b 5.8s ease-in-out infinite alternate; }
+.ok-aura-cloud--c { left: 56%; animation: ok-aura-drift-c 6.9s ease-in-out infinite alternate; }
 
 /* The light line on the very bottom edge: a wide gradient strip sliding sideways (Gemini edge light). */
 .ok-aura-edge {
@@ -37,9 +37,20 @@
   left: 0;
   right: 0;
   bottom: 0;
-  height: 6px;
+  height: 8px;
   overflow: hidden;
-  opacity: 0.95;
+  opacity: 1;
+}
+/* bright shimmer running across the light line */
+.ok-aura-edge::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 22%;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0));
+  animation: ok-aura-shine 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 .ok-aura-edge i {
   position: absolute;
@@ -47,7 +58,7 @@
   bottom: 0;
   left: -100%;
   width: 300%;
-  animation: ok-aura-flow 6s linear infinite;
+  animation: ok-aura-flow 3.5s linear infinite;
 }
 
 /* calm: apricot / cream / sage */
@@ -74,9 +85,11 @@
 .ok-aura--error .ok-aura-cloud--c { background: radial-gradient(closest-side, rgba(240, 130, 100, 0.5), rgba(240, 130, 100, 0)); }
 .ok-aura--error .ok-aura-edge i { background: linear-gradient(90deg, #E25C50, #FFD2C4, #F08264, #FFB4A0, #E25C50, #FFD2C4, #F08264); animation-duration: 2.2s; }
 
-@keyframes ok-aura-drift-a { 0% { transform: translate3d(0, 6%, 0) scale(1); opacity: 0.75; } 100% { transform: translate3d(22%, -4%, 0) scale(1.12); opacity: 1; } }
-@keyframes ok-aura-drift-b { 0% { transform: translate3d(10%, -2%, 0) scale(1.08); opacity: 1; } 100% { transform: translate3d(-16%, 6%, 0) scale(0.94); opacity: 0.7; } }
-@keyframes ok-aura-drift-c { 0% { transform: translate3d(-8%, 4%, 0) scale(0.96); opacity: 0.8; } 100% { transform: translate3d(14%, -6%, 0) scale(1.1); opacity: 1; } }
+@keyframes ok-aura-drift-a { 0% { transform: translate3d(-6%, 10%, 0) scale(0.92); opacity: 0.6; } 100% { transform: translate3d(42%, -10%, 0) scale(1.22); opacity: 1; } }
+@keyframes ok-aura-drift-b { 0% { transform: translate3d(24%, -6%, 0) scale(1.15); opacity: 1; } 100% { transform: translate3d(-30%, 10%, 0) scale(0.9); opacity: 0.6; } }
+@keyframes ok-aura-drift-c { 0% { transform: translate3d(-34%, 8%, 0) scale(0.95); opacity: 0.7; } 100% { transform: translate3d(20%, -12%, 0) scale(1.2); opacity: 1; } }
+@keyframes ok-aura-breathe { 0%, 100% { opacity: 0.78; } 50% { opacity: 1; } }
+@keyframes ok-aura-shine { 0% { transform: translate3d(-110%, 0, 0); } 100% { transform: translate3d(560%, 0, 0); } }
 @keyframes ok-aura-flow { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(33.333%, 0, 0); } }
 
 /* Correct / wrong code on the code-entry slots (Mimo3CodeEntry: .ok-slots.is-ok / .is-bad). */
@@ -118,6 +131,6 @@
 @keyframes ok-slot-flash { 0% { opacity: 0; } 18% { opacity: 1; } 60% { opacity: 1; } 100% { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .ok-aura *, .ok-slots .ok-slot, .ok-slots .ok-slot::after, .ok-code-ok { animation: none !important; }
+  .ok-slots .ok-slot, .ok-slots .ok-slot::after, .ok-code-ok { animation: none !important; }
   .ok-slots.is-ok .ok-slot::after { opacity: 1; }
 }
