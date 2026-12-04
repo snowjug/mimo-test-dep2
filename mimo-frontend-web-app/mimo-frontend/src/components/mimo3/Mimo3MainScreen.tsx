@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, CaretRight } from '@phosphor-icons/react';
-import { OakScreen, OakMark, OakSeam, OakSheet, OakClock, icon } from './oak/OakShell';
+import { OakScreen, OakMark, OakSeam, OakClock, icon } from './oak/OakShell';
 import { oakSound } from './oak/oakSound';
 
 interface Mimo3MainScreenProps {
@@ -134,6 +134,9 @@ export const Mimo3MainScreen: React.FC<Mimo3MainScreenProps> = ({ isActive, onNe
         <p className="ok-lead ok-in" style={d(0.2)}>
           Have your 4-digit MIMO code ready.
         </p>
+      </main>
+
+      <div className="ok-welcome-side">
 
         <div
           ref={trackRef}
@@ -162,19 +165,6 @@ export const Mimo3MainScreen: React.FC<Mimo3MainScreenProps> = ({ isActive, onNe
           >
             {isUnlocked ? <Check {...icon(44)} weight="bold" /> : <ArrowRight {...icon(42)} weight="bold" />}
           </div>
-        </div>
-      </main>
-
-      <div className="ok-glass ok-window ok-in-fade" style={d(0.1)} aria-hidden>
-        <span className="ok-window-pool" />
-        <div className="ok-stack">
-          <OakSheet style={{ '--x': 'calc(var(--u) * -70)', '--r': '-8deg', '--t': '8s', '--d': '-2s', '--k': 'ok-float' } as CSSVars} />
-          <OakSheet colour style={{ '--x': 'calc(var(--u) * 64)', '--r': '6deg', '--t': '9s', '--d': '-5s', '--k': 'ok-float-b' } as CSSVars} />
-          <OakSheet style={{ '--x': '0px', '--r': '-1deg', '--t': '7s', '--k': 'ok-float-c' } as CSSVars}>
-            <span className="ok-scanwrap">
-              <span className="ok-scan" />
-            </span>
-          </OakSheet>
         </div>
       </div>
 

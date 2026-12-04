@@ -368,6 +368,7 @@ export const Mimo3KioskPage: React.FC<Mimo3KioskPageProps> = ({ kioskId = 'SV-00
       {/* ================= LIVING BOTTOM GLOW (default look) ================= */}
       {kioskTheme !== 'christmas' && (
         <OakAura
+          low={currentScreen === 'code-entry-screen'}
           mood={((): AuraMood => {
             if (codeFx === 'ok') return 'success';
             if (codeFx === 'bad') return 'error';

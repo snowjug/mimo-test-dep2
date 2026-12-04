@@ -23,8 +23,8 @@ const WAVE_FILL: Record<AuraMood, string> = {
   error: '#F0463C',
 };
 
-export const OakAura: React.FC<{ mood: AuraMood }> = ({ mood }) => (
-  <div className="ok-aura" aria-hidden>
+export const OakAura: React.FC<{ mood: AuraMood; low?: boolean }> = ({ mood, low }) => (
+  <div className={`ok-aura${low ? ' ok-aura--low' : ''}`} aria-hidden>
     <svg width="0" height="0" style={{ position: 'absolute' }}>
       <defs>
         <linearGradient id="okWaveGrad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="2880" y2="0">
