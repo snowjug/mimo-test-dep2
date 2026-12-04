@@ -1809,3 +1809,11 @@
   margin-bottom: calc(var(--u) * 20);
   max-width: calc(var(--u) * 860);
 }
+/* Welcome screen: picture panel on the left, words and the swipe on the right. */
+.ok-window { left: calc(var(--u) * 112); right: calc(var(--u) * 1066); }
+.ok-welcome-copy { left: calc(var(--u) * 990); width: calc(var(--u) * 820); }
+.ok-welcome-copy ~ .ok-foot { left: calc(var(--u) * 990); }
+/* Soft cream canvas instead of pure white (plain, no texture). */
+.ok, .ok.ok-saver { background: #FAF3E6; }
+.ok-slot { background: #F2E8D6; }
+.ok .ok-back.ok-btn, .ok-btn--ghost { background: #F2E8D6; }
