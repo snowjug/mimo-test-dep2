@@ -13,7 +13,7 @@ interface Mimo3MainScreenProps {
 }
 
 // Fraction of the track the thumb must travel before the swipe counts (same feel as MIMO 1.0 / 2.0).
-const UNLOCK_AT = 0.82;
+const UNLOCK_AT = 0.7;
 
 type CSSVars = React.CSSProperties & Record<`--${string}`, string | number>;
 
@@ -78,7 +78,17 @@ export const Mimo3MainScreen: React.FC<Mimo3MainScreenProps> = ({ isActive, onNe
     if (unlockedRef.current) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     oakSound.grab();
-    dragStart.current = { pointerX: e.clientX, thumbX: xRef.current };
+    // Grabbing anywhere on the pill: the handle jumps under the finger and follows it from there.
+    let startX = xRef.current;
+    const track = trackRef.current;
+    if (track && thumbRef.current && !thumbRef.current.contains(e.target as Node)) {
+      const rect = track.getBoundingClientRect();
+      const scale = track.clientWidth ? rect.width / track.clientWidth : 1;
+      const local = (e.clientX - rect.left) / (scale || 1);
+      startX = Math.min(maxTravel(), Math.max(0, local - geo.current.pad - geo.current.thumb / 2));
+      paint(startX);
+    }
+    dragStart.current = { pointerX: e.clientX, thumbX: startX };
     trackRef.current?.classList.add('is-dragging');
   };
 
@@ -140,6 +150,10 @@ export const Mimo3MainScreen: React.FC<Mimo3MainScreenProps> = ({ isActive, onNe
 
         <div
           ref={trackRef}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={finishDrag}
+          onPointerCancel={finishDrag}
           className={`ok-swipe mimo3-swipe-track ok-in${isUnlocked ? ' is-unlocked' : ''}`}
           style={d(0.3)}
         >
@@ -157,10 +171,6 @@ export const Mimo3MainScreen: React.FC<Mimo3MainScreenProps> = ({ isActive, onNe
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={0}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={finishDrag}
-            onPointerCancel={finishDrag}
             className="ok-swipe-thumb mimo3-swipe-thumb"
           >
             {isUnlocked ? <Check {...icon(44)} weight="bold" /> : <ArrowRight {...icon(42)} weight="bold" />}

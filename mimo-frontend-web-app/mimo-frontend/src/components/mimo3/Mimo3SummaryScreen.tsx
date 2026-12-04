@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Check, ArrowDown, X } from '@phosphor-icons/react';
-import { OakScreen, OakMark, OakSheet, OakSeamRun, icon } from './oak/OakShell';
+import { OakScreen, OakMark, icon } from './oak/OakShell';
 import { Mimo3XmasSummary } from '../festive/christmas/screens/mimo3/Mimo3XmasSummary';
 
 interface Mimo3SummaryScreenProps {
@@ -151,11 +151,6 @@ export const Mimo3SummaryScreen: React.FC<Mimo3SummaryScreenProps> = ({
         </div>
       </section>
 
-      <div className="ok-chute ok-chute--done" aria-hidden>
-        <OakSheet colour={isColour} style={{ '--d': '0.9s' } as React.CSSProperties} />
-        <OakSheet colour={isColour} style={{ '--d': '2.7s' } as React.CSSProperties} />
-      </div>
-      <OakSeamRun />
 
       {isReporting && (
         <div className="ok-glass ok-report" role="dialog" aria-label="Report a problem">

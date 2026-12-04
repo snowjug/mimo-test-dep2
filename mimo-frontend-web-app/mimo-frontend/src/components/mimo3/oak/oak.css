@@ -1958,3 +1958,10 @@
 .ok-print-right .ok-print-status { margin-top: calc(var(--u) * 10); }
 .ok-print-right .ok-pct-val { animation: ok-tick-solid 0.3s var(--ease-out) both; }
 @keyframes ok-tick-solid { from { transform: translate3d(0, 5%, 0); } }
+/* No slot bar, seam runner or falling sheets anywhere. */
+.ok-slot-mouth, .ok-chute, .ok-seam, .ok-seam-run, .ok-run { display: none !important; }
+.ok-done-copy .ok-eyebrow { color: var(--ink-2); }
+.ok-tick { background: var(--ink) !important; color: #FFFBF3 !important; }
+.ok-done-copy .ok-lead { border: 0 !important; box-shadow: none !important; background-image: none !important; }
+.ok-swipe { cursor: grab; }
+.ok-swipe-thumb { will-change: transform; }
