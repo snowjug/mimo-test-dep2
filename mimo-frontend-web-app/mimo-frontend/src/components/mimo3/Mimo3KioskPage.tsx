@@ -10,6 +10,7 @@ import { Mimo3PrintingScreen } from './Mimo3PrintingScreen';
 import { Mimo3SummaryScreen } from './Mimo3SummaryScreen';
 import { Mimo3ErrorScreen } from './Mimo3ErrorScreen';
 import { oakSound } from './oak/oakSound';
+import { OakAura, type AuraMood } from './oak/OakAura';
 
 export type Mimo3ScreenState =
   | 'main-interface'
@@ -72,6 +73,8 @@ export const Mimo3KioskPage: React.FC<Mimo3KioskPageProps> = ({ kioskId = 'SV-00
   // Toast State
   const [toastMsg, setToastMsg] = useState('');
   const [toastError, setToastError] = useState(false);
+  // Correct / wrong code moment on the code-entry screen (slot animation + aura colour).
+  const [codeFx, setCodeFx] = useState<'idle' | 'ok' | 'bad'>('idle');
   const toastTimerRef = useRef<number | null>(null);
 
   // Idle timer settings
@@ -282,8 +285,16 @@ export const Mimo3KioskPage: React.FC<Mimo3KioskPageProps> = ({ kioskId = 'SV-00
       });
 
       setPrintStatus('printing');
+      // Let the "code accepted" moment show (green slots, chime, green glow) before printing starts.
+      setCodeFx('ok');
+      oakSound.confirm();
+      await new Promise((r) => setTimeout(r, 750));
+      setCodeFx('idle');
       setCurrentScreen('printing-screen');
     } catch (err: any) {
+      setCodeFx('bad');
+      oakSound.error();
+      setTimeout(() => setCodeFx('idle'), 900);
       setCurrentScreen('code-entry-screen');
       showToast(err.message || 'Invalid Code - Access Denied', true);
       setTimeout(() => setCode(''), 600);
@@ -354,6 +365,20 @@ export const Mimo3KioskPage: React.FC<Mimo3KioskPageProps> = ({ kioskId = 'SV-00
         </div>
       )}
 
+      {/* ================= LIVING BOTTOM GLOW (default look) ================= */}
+      {kioskTheme !== 'christmas' && (
+        <OakAura
+          mood={((): AuraMood => {
+            if (codeFx === 'ok') return 'success';
+            if (codeFx === 'bad') return 'error';
+            if (currentScreen === 'printing-screen') return 'print';
+            if (currentScreen === 'summary-screen') return 'success';
+            if (currentScreen === 'system-error-screen') return 'error';
+            return 'calm';
+          })()}
+        />
+      )}
+
       {/* ================= STEP 1: IDLE SCREENSAVER ================= */}
       {kioskTheme === 'christmas' ? (
         <Mimo3XmasScreensaver
@@ -410,6 +435,7 @@ export const Mimo3KioskPage: React.FC<Mimo3KioskPageProps> = ({ kioskId = 'SV-00
           handleReset();
         }}
         hasError={toastError && currentScreen === 'code-entry-screen'}
+        codeFx={codeFx}
         kioskId={activeKioskId}
         christmas={kioskTheme === 'christmas'}
       />

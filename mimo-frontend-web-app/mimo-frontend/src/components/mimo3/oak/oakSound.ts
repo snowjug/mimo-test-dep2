@@ -115,6 +115,11 @@ export const oakSound = {
     bell(659.25, 0.12, 0.55, 0.12); // E5
     bell(987.77, 0.22, 0.8, 0.12); // B5
   },
+  /** Code accepted: quick bright rising pair (the full chime is saved for the finished print). */
+  confirm() {
+    bell(783.99, 0, 0.45, 0.13); // G5
+    bell(1174.66, 0.09, 0.7, 0.12); // D6
+  },
   success() {
     bell(523.25, 0, 1.0, 0.15); // C5
     bell(659.25, 0.12, 1.0, 0.15); // E5

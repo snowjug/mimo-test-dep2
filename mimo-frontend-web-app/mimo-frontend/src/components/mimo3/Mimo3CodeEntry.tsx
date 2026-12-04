@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, memo } from 'react';
-import { ArrowLeft, ArrowRight, Backspace, CircleNotch, WarningCircle } from '@phosphor-icons/react';
+import { ArrowLeft, ArrowRight, Backspace, CheckCircle, CircleNotch, WarningCircle } from '@phosphor-icons/react';
 import { OakScreen, OakMark, OakSeam, icon } from './oak/OakShell';
 import { oakSound } from './oak/oakSound';
 import { Mimo3XmasCodeEntry } from '../festive/christmas/screens/mimo3/Mimo3XmasCodeEntry';
@@ -11,6 +11,8 @@ interface Mimo3CodeEntryProps {
   onSuccess: () => Promise<void>;
   onBack: () => void;
   hasError?: boolean;
+  /** 'ok' = code accepted (slots glow green), 'bad' = wrong code (slots flash red). */
+  codeFx?: 'idle' | 'ok' | 'bad';
   kioskId?: string | null;
   /** Christmas theme: same state and handlers, festive presentation (the default look is unchanged). */
   christmas?: boolean;
@@ -79,6 +81,7 @@ export const Mimo3CodeEntry: React.FC<Mimo3CodeEntryProps> = ({
   onSuccess,
   onBack,
   hasError,
+  codeFx = 'idle',
   kioskId = 'SV-003',
   christmas = false,
 }) => {
@@ -166,7 +169,7 @@ export const Mimo3CodeEntry: React.FC<Mimo3CodeEntryProps> = ({
         </p>
 
         <div className="ok-in" style={{ '--d': '0.2s' } as React.CSSProperties}>
-          <div className={`ok-slots${isShaking ? ' is-shaking' : ''}`} aria-label={`${code.length} of 4 digits entered`}>
+          <div className={`ok-slots${isShaking ? ' is-shaking' : ''}${codeFx === 'ok' ? ' is-ok' : ''}${codeFx === 'bad' ? ' is-bad' : ''}`} aria-label={`${code.length} of 4 digits entered`}>
             {[0, 1, 2, 3].map((idx) => {
               const char = code[idx];
               const isCurrent = code.length === idx;
@@ -188,7 +191,13 @@ export const Mimo3CodeEntry: React.FC<Mimo3CodeEntryProps> = ({
           </div>
         </div>
 
-        {hasError && (
+        {codeFx === 'ok' && (
+          <p className="ok-code-error ok-code-ok" role="status">
+            <CheckCircle {...icon(30)} weight="fill" />
+            Code accepted. Starting your print…
+          </p>
+        )}
+        {hasError && codeFx !== 'ok' && (
           <p className="ok-code-error" role="alert">
             <WarningCircle {...icon(30)} weight="bold" />
             That code didn’t work. Please check it and try again.
