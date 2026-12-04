@@ -1877,3 +1877,77 @@
   background: linear-gradient(180deg, #F7B183 0%, #EE8F54 100%);
   box-shadow: 0 calc(var(--u) * 16) calc(var(--u) * 32) calc(var(--u) * -10) rgba(230, 120, 60, 0.6);
 }
+
+/* ============================ PRINTING SCREEN (2026-12-04) ============================
+   Name and the two facts on the left; a huge percentage, a smooth progress bar and one status word on the right.
+   No machine animation, no code. */
+.ok-print-copy { width: calc(var(--u) * 900); }
+.ok-hello { font-size: calc(var(--u) * 140); margin-bottom: 0; }
+.ok-print-facts {
+  display: flex;
+  gap: calc(var(--u) * 90);
+  margin-top: calc(var(--u) * 70);
+}
+.ok-print-facts dt {
+  font-size: calc(var(--u) * 22);
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.ok-print-facts dd {
+  margin-top: calc(var(--u) * 12);
+  font-family: var(--f-display);
+  font-size: calc(var(--u) * 56);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.ok-print-right {
+  position: absolute;
+  z-index: 3;
+  right: calc(var(--u) * 128);
+  top: 50%;
+  width: calc(var(--u) * 620);
+  transform: translate3d(0, -50%, 0);
+}
+.ok-print-right .ok-pct { margin: 0; font-size: calc(var(--u) * 260); justify-content: flex-end; color: var(--ink); }
+.ok-pbar {
+  position: relative;
+  height: calc(var(--u) * 18);
+  margin-top: calc(var(--u) * 30);
+  border-radius: 999px;
+  overflow: hidden;
+  background: #EFE3CF;
+}
+.ok-pbar-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #F7B183, #EE8F54);
+  transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ok-pbar-fill i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -40%;
+  width: 40%;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0));
+  animation: ok-pbar-shine 1.6s ease-in-out infinite;
+}
+@keyframes ok-pbar-shine { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(350%, 0, 0); } }
+.ok-print-right .ok-print-status {
+  margin-top: calc(var(--u) * 22);
+  text-align: right;
+  font-size: calc(var(--u) * 30);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+/* MIMO brand bigger everywhere, no dot. */
+.ok-mark { font-size: calc(var(--u) * 76); }
+.ok-mark i { display: none; }
+.ok-print-right .ok-print-status { justify-content: flex-end; }
+.ok-print-right .ok-pct, .ok-print-right .ok-pct-val { color: var(--ink); -webkit-text-fill-color: var(--ink); background: none; opacity: 1; }

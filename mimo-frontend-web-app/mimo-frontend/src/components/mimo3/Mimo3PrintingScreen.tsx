@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { OakScreen, OakMark, OakSeam, OakSheet } from './oak/OakShell';
+import { OakScreen, OakMark, OakSeam } from './oak/OakShell';
 import { Mimo3XmasPrinting } from '../festive/christmas/screens/mimo3/Mimo3XmasPrinting';
 
 interface Mimo3PrintingScreenProps {
@@ -195,77 +195,45 @@ export const Mimo3PrintingScreen: React.FC<Mimo3PrintingScreenProps> = ({
   // Real jobs report 10-85 % while sheets come out (see the polling above); the demo runs 0-100 %.
   const frac = done ? 1 : isDemoCode(printCode) ? pct / 100 : Math.max(0, Math.min(1, (pct - 10) / 80));
   const sheetsDone = done ? totalSheets : Math.min(totalSheets, Math.floor(frac * totalSheets + 1e-6));
-  const sheetFrac = done ? 1 : Math.max(0, Math.min(1, frac * totalSheets - sheetsDone));
   const currentSheet = Math.min(totalSheets, sheetsDone + 1);
   const isColour = colorMode === 'color';
   const firstName = (customerName || '').trim().split(/\s+/)[0];
   const greet = firstName && !/^customer$/i.test(firstName) ? `Hi ${firstName}` : 'Printing';
-  const status = done ? 'Printed' : pct < 12 && sheetsDone === 0 ? 'Getting your pages ready' : `Printing sheet ${currentSheet} of ${totalSheets}`;
-  // Only the last few finished sheets stay mounted; each one slides down into the slot once.
-  const falling: number[] = [];
-  for (let i = Math.max(0, sheetsDone - 3); i < sheetsDone; i++) falling.push(i);
-
+  const status = done ? 'Printed' : pct < 12 && sheetsDone === 0 ? 'Getting ready' : 'Printing';
   return (
     <OakScreen data-progress={pct}>
       <OakMark />
 
       <section className="ok-print-copy" aria-live="polite">
-        <p className={`${greet === 'Printing' ? 'ok-eyebrow' : 'ok-hello'} ok-in`} style={{ '--d': '0.02s' } as React.CSSProperties}>
+        <p className={`${greet === 'Printing' ? 'ok-hello ok-hello--plain' : 'ok-hello'} ok-in`} style={{ '--d': '0.02s' } as React.CSSProperties}>
           {greet}
         </p>
-        <div className="ok-pct ok-in" style={{ '--d': '0.08s' } as React.CSSProperties} aria-label={`${pct} percent`}>
+        <dl className="ok-print-facts ok-in" style={{ '--d': '0.12s' } as React.CSSProperties}>
+          <div>
+            <dt>Sheets</dt>
+            <dd>{done ? `${totalSheets} of ${totalSheets}` : `${currentSheet} of ${totalSheets}`}</dd>
+          </div>
+          <div>
+            <dt>Print</dt>
+            <dd>{isColour ? 'Colour' : 'Black & white'}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section className="ok-print-right ok-in" style={{ '--d': '0.08s' } as React.CSSProperties}>
+        <div className="ok-pct" aria-label={`${pct} percent`}>
           <span key={pct} className="ok-pct-val">
             {pct}
           </span>
           <small>%</small>
         </div>
-        <p className="ok-print-status ok-in" style={{ '--d': '0.14s' } as React.CSSProperties}>
-          {!done && <i />}
-          {status}
-        </p>
-        <p className="ok-print-note ok-in" style={{ '--d': '0.2s' } as React.CSSProperties}>
-          Your pages come out of the slot below the screen. Please don’t pull the paper.
-        </p>
+        <div className="ok-pbar" aria-hidden>
+          <span className="ok-pbar-fill" style={{ transform: `scaleX(${Math.max(0.02, frac)})` }}>
+            {!done && <i />}
+          </span>
+        </div>
+        <p className="ok-print-status">{status}</p>
       </section>
-
-      <div className="ok-glass ok-machine ok-in-fade" aria-hidden>
-        <span className="ok-sheen" />
-        {!done && (
-          <OakSheet key={sheetsDone} className="ok-machine-sheet" colour={isColour}>
-            <span className="ok-machine-cover" style={{ '--rest': 1 - sheetFrac } as React.CSSProperties} />
-            <span className="ok-machine-head" style={{ '--rest': 1 - sheetFrac } as React.CSSProperties}>
-              <span />
-            </span>
-          </OakSheet>
-        )}
-        <div className="ok-machine-foot">
-          {Math.min(sheetsDone, totalSheets)} / {totalSheets}
-        </div>
-      </div>
-
-      <div className="ok-chute ok-chute--print" aria-hidden>
-        {falling.map((i) => (
-          <OakSheet key={i} className="ok-fall" colour={isColour} />
-        ))}
-      </div>
-      <div className="ok-slot-mouth" aria-hidden />
-
-      <dl className="ok-facts ok-in" style={{ '--d': '0.18s' } as React.CSSProperties}>
-        <div className="ok-fact">
-          <dt>Sheets</dt>
-          <dd>{totalSheets}</dd>
-        </div>
-        <div className="ok-hair" />
-        <div className="ok-fact">
-          <dt>Print</dt>
-          <dd>{isColour ? 'Colour' : 'Black & white'}</dd>
-        </div>
-        <div className="ok-hair" />
-        <div className="ok-fact">
-          <dt>Code</dt>
-          <dd className="is-code">{printCode || '----'}</dd>
-        </div>
-      </dl>
 
       <OakSeam mode="progress" progress={pct} />
     </OakScreen>

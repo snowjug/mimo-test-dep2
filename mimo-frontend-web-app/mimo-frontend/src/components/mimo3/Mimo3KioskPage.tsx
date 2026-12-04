@@ -369,12 +369,10 @@ export const Mimo3KioskPage: React.FC<Mimo3KioskPageProps> = ({ kioskId = 'SV-00
       {kioskTheme !== 'christmas' && (
         <OakAura
           low={currentScreen === 'code-entry-screen'}
+          mid={currentScreen === 'printing-screen' || currentScreen === 'summary-screen'}
           mood={((): AuraMood => {
-            if (codeFx === 'ok') return 'success';
-            if (codeFx === 'bad') return 'error';
+            // Same multi-colour glow on every screen; it only flows a little faster while printing.
             if (currentScreen === 'printing-screen') return 'print';
-            if (currentScreen === 'summary-screen') return 'success';
-            if (currentScreen === 'system-error-screen') return 'error';
             return 'calm';
           })()}
         />

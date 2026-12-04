@@ -277,3 +277,4 @@
 .ok-aura.ok-aura--low { height: 14%; }
 .ok-aura--low .ok-waves { height: 60%; }
 .ok-aura { transition: height 0.6s ease; }
+.ok-aura.ok-aura--mid { height: 30%; }
