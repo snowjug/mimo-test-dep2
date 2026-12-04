@@ -22,6 +22,46 @@ interface Mimo3PrintingScreenProps {
 const BACKEND_URL = 'https://api-upqxuj7evq-uc.a.run.app';
 const isDemoCode = (c?: string) => c === '0000' || c === '9999';
 
+/** Counts smoothly from the shown number to the new one (eased, ~0.7 s) instead of jumping. Writes to the DOM. */
+const CountUp: React.FC<{ value: number; className?: string }> = ({ value, className }) => {
+  const ref = useRef<HTMLSpanElement>(null);
+  const shown = useRef(value);
+  useEffect(() => {
+    const from = shown.current;
+    const to = value;
+    if (from === to) {
+      if (ref.current) ref.current.textContent = String(to);
+      return;
+    }
+    const t0 = performance.now();
+    const dur = 700;
+    let raf = 0;
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / dur);
+      const eased = 1 - Math.pow(1 - k, 3);
+      const v = Math.round(from + (to - from) * eased);
+      shown.current = v;
+      if (ref.current) ref.current.textContent = String(v);
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return <span ref={ref} className={className}>{shown.current}</span>;
+};
+
+/** The printed page: a heading bar, an image block (in colour for colour jobs) and text lines. */
+const PaperFace: React.FC<{ colour: boolean }> = ({ colour }) => (
+  <>
+    <span className="ok-pp-title" />
+    <span className={`ok-pp-img${colour ? ' is-colour' : ''}`} />
+    <span className="ok-pp-line" style={{ width: '92%' }} />
+    <span className="ok-pp-line" style={{ width: '84%' }} />
+    <span className="ok-pp-line" style={{ width: '88%' }} />
+    <span className="ok-pp-line" style={{ width: '60%' }} />
+  </>
+);
+
 export const Mimo3PrintingScreen: React.FC<Mimo3PrintingScreenProps> = ({
   isActive,
   pages = 1,
@@ -69,6 +109,9 @@ export const Mimo3PrintingScreen: React.FC<Mimo3PrintingScreenProps> = ({
   useEffect(() => {
     if (!isActive || !isDemoCode(printCode)) return;
 
+    // New job: clear the "finishing" flag left by the previous job, or the run stops at 95 %.
+    isCompletingRef.current = false;
+    setProgress(0);
     let current = 0;
     setStatusMsg('Simulating hardware print execution (Demo Mode)…');
     setStage('spooling');
@@ -99,6 +142,7 @@ export const Mimo3PrintingScreen: React.FC<Mimo3PrintingScreenProps> = ({
     isCompletingRef.current = false;
     piReachedRef.current = false;
     startTimeRef.current = Date.now();
+    setProgress(0);
     setProgress(10);
     setStatusMsg('Warming up printer & rasterizing document…');
     setStage('warmup');
@@ -196,9 +240,11 @@ export const Mimo3PrintingScreen: React.FC<Mimo3PrintingScreenProps> = ({
   const frac = done ? 1 : isDemoCode(printCode) ? pct / 100 : Math.max(0, Math.min(1, (pct - 10) / 80));
   const sheetsDone = done ? totalSheets : Math.min(totalSheets, Math.floor(frac * totalSheets + 1e-6));
   const currentSheet = Math.min(totalSheets, sheetsDone + 1);
+  // How far the sheet now printing has come out of the slot (0 = not yet, 1 = fully out).
+  const sheetFrac = done ? 1 : Math.max(0, Math.min(1, frac * totalSheets - sheetsDone));
   const isColour = colorMode === 'color';
   const firstName = (customerName || '').trim().split(/\s+/)[0];
-  const greet = firstName && !/^customer$/i.test(firstName) ? `Hi ${firstName}` : 'Printing';
+  const greet = firstName && !/^customer$/i.test(firstName) ? `Hey ${firstName}` : 'Printing';
   const status = done ? 'Printed' : pct < 12 && sheetsDone === 0 ? 'Getting ready' : 'Printing';
   return (
     <OakScreen data-progress={pct}>
@@ -220,11 +266,29 @@ export const Mimo3PrintingScreen: React.FC<Mimo3PrintingScreenProps> = ({
         </dl>
       </section>
 
+      <div className="ok-pp ok-in-fade" style={{ '--d': '0.1s' } as React.CSSProperties} aria-hidden>
+        <div className="ok-pp-printer">
+          <span className="ok-pp-light" />
+        </div>
+        <div className="ok-pp-mouth">
+          {sheetsDone > 0 && !done && (
+            <div key={`out-${sheetsDone}`} className="ok-pp-sheet ok-pp-sheet--out">
+              <PaperFace colour={isColour} />
+            </div>
+          )}
+          <div
+            key={`s-${done ? 'done' : sheetsDone}`}
+            className="ok-pp-sheet"
+            style={{ transform: `translate3d(0, ${(sheetFrac - 1) * 100}%, 0)` }}
+          >
+            <PaperFace colour={isColour} />
+          </div>
+        </div>
+      </div>
+
       <section className="ok-print-right ok-in" style={{ '--d': '0.08s' } as React.CSSProperties}>
         <div className="ok-pct" aria-label={`${pct} percent`}>
-          <span key={pct} className="ok-pct-val">
-            {pct}
-          </span>
+          <CountUp value={pct} className="ok-pct-val" />
           <small>%</small>
         </div>
         <p className="ok-print-status">{status}</p>

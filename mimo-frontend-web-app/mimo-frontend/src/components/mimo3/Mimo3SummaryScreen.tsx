@@ -99,9 +99,8 @@ export const Mimo3SummaryScreen: React.FC<Mimo3SummaryScreenProps> = ({
   }
 
   // ---- "Oak & Light" presentation (default theme) ----
-  const sheets = (jobData?.pages || 1) * (jobData?.copies || 1);
   const firstName = String(jobData?.userName || '').trim().split(/\s+/)[0];
-  const showName = Boolean(firstName) && !/^(customer|guest|mimo|user|demo)$/i.test(firstName) && !/^WA$/i.test(firstName);
+  const showName = Boolean(firstName) && !/^(customer|guest|mimo|user)$/i.test(firstName) && !/^WA$/i.test(firstName);
   const isColour = /colou?r/i.test(jobData?.mode || '');
 
   return (
@@ -109,32 +108,13 @@ export const Mimo3SummaryScreen: React.FC<Mimo3SummaryScreenProps> = ({
       <OakMark />
 
       <section className="ok-done-copy">
-        {showName && (
-          <p className="ok-hello ok-in" style={{ '--d': '0.02s' } as React.CSSProperties}>
-            Thanks, {firstName}!
-          </p>
-        )}
-        <p className="ok-eyebrow ok-in" style={{ '--d': '0.05s' } as React.CSSProperties}>
-          <span className="ok-tick">
-            <Check {...icon(22)} weight="bold" />
-          </span>
-          Printed
+        <p className="ok-hello ok-in" style={{ '--d': '0.02s' } as React.CSSProperties}>
+          {showName ? `Thanks, ${firstName}!` : 'Thank you!'}
         </p>
-        <h2 className="ok-h1 ok-in" style={{ '--d': '0.12s' } as React.CSSProperties}>
-          Collect your
-          <br />
-          pages
-        </h2>
-        <p className="ok-lead ok-in" style={{ '--d': '0.2s' } as React.CSSProperties}>
-          From the slot below the screen.
+        <p className="ok-done-line ok-in" style={{ '--d': '0.12s' } as React.CSSProperties}>
+          Collect your pages below
           <span className="ok-bob">
-            <ArrowDown {...icon(34)} weight="bold" />
-          </span>
-        </p>
-        <p className="ok-file ok-in" style={{ '--d': '0.26s' } as React.CSSProperties}>
-          <span>{jobData?.fileName || 'Your document'}</span>
-          <span>
-            {sheets} {sheets === 1 ? 'sheet' : 'sheets'} · {isColour ? 'Colour' : 'B&W'}
+            <ArrowDown {...icon(40)} weight="bold" />
           </span>
         </p>
         <div className="ok-actions ok-in" style={{ '--d': '0.32s' } as React.CSSProperties}>
@@ -150,6 +130,18 @@ export const Mimo3SummaryScreen: React.FC<Mimo3SummaryScreenProps> = ({
           </button>
         </div>
       </section>
+
+      <div className="ok-done-stack" aria-hidden>
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="ok-pp-sheet ok-done-sheet" style={{ '--i': i } as React.CSSProperties}>
+            <span className="ok-pp-title" />
+            <span className={`ok-pp-img${isColour ? ' is-colour' : ''}`} />
+            <span className="ok-pp-line" style={{ width: '92%' }} />
+            <span className="ok-pp-line" style={{ width: '84%' }} />
+            <span className="ok-pp-line" style={{ width: '60%' }} />
+          </div>
+        ))}
+      </div>
 
 
       {isReporting && (

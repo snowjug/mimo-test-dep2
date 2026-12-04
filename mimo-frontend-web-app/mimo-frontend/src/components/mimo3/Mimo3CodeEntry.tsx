@@ -161,9 +161,6 @@ export const Mimo3CodeEntry: React.FC<Mimo3CodeEntryProps> = ({
           <br />
           MIMO code
         </h2>
-        <p className="ok-lead ok-in" style={{ '--d': '0.14s' } as React.CSSProperties}>
-          Your code is on your phone, or on the MIMO website after payment.
-        </p>
 
         <div className="ok-in" style={{ '--d': '0.2s' } as React.CSSProperties}>
           <div className={`ok-slots${isShaking ? ' is-shaking' : ''}${codeFx === 'ok' ? ' is-ok' : ''}${codeFx === 'bad' ? ' is-bad' : ''}`} aria-label={`${code.length} of 4 digits entered`}>

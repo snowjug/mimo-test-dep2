@@ -1965,3 +1965,123 @@
 .ok-done-copy .ok-lead { border: 0 !important; box-shadow: none !important; background-image: none !important; }
 .ok-swipe { cursor: grab; }
 .ok-swipe-thumb { will-change: transform; }
+
+/* ============================ CODE PAGE TIDY (2026-12-04) ============================ */
+/* Back sits at the top, under the brand; the headline and boxes move down to match. */
+.ok .ok-back { top: calc(var(--u) * 170); bottom: auto; left: calc(var(--u) * 128); }
+.ok-code-copy { top: calc(var(--u) * 300); }
+/* Correct code: no colour on the four boxes, just a calm settle. */
+.ok-slots.is-ok .ok-slot::after { background: none !important; box-shadow: none !important; opacity: 0 !important; }
+.ok-slots.is-ok .ok-slot { animation: ok-slot-settle 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes ok-slot-settle { 0% { transform: scale(1); } 40% { transform: scale(1.05); } 100% { transform: scale(1); } }
+.ok-code-ok { color: var(--ink) !important; }
+
+/* ============================ PRINTING PAPER (2026-12-04) ============================
+   A slim printer slot in the middle; each sheet slides smoothly out of it as it prints, then drops away while the
+   next one starts. Transforms and opacity only. */
+.ok-print-copy { width: calc(var(--u) * 720); }
+.ok-hello { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ok-print-right .ok-pct-val { animation: none; font-variant-numeric: tabular-nums; }
+.ok-pp {
+  position: absolute;
+  z-index: 3;
+  left: calc(var(--u) * 890);
+  top: calc(var(--u) * 250);
+  width: calc(var(--u) * 340);
+}
+.ok-pp-printer {
+  position: relative;
+  z-index: 2;
+  height: calc(var(--u) * 36);
+  border-radius: calc(var(--u) * 18);
+  background: linear-gradient(180deg, #3A322B 0%, #211B15 100%);
+  box-shadow: 0 calc(var(--u) * 14) calc(var(--u) * 26) calc(var(--u) * -10) rgba(60, 35, 15, 0.45);
+  overflow: hidden;
+}
+.ok-pp-light {
+  position: absolute;
+  left: 0;
+  bottom: calc(var(--u) * 6);
+  width: 34%;
+  height: calc(var(--u) * 4);
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(247, 177, 131, 0), #F7B183, rgba(247, 177, 131, 0));
+  animation: ok-pp-scan 1.6s ease-in-out infinite alternate;
+}
+@keyframes ok-pp-scan { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(194%, 0, 0); } }
+.ok-pp-mouth {
+  position: relative;
+  margin: calc(var(--u) * -18) auto 0;
+  width: calc(var(--u) * 300);
+  height: calc(var(--u) * 430);
+  padding-top: calc(var(--u) * 18);
+  overflow: hidden;
+}
+.ok-pp-sheet {
+  position: absolute;
+  left: calc(var(--u) * 24);
+  top: calc(var(--u) * 18);
+  width: calc(var(--u) * 252);
+  height: calc(var(--u) * 356);
+  padding: calc(var(--u) * 28) calc(var(--u) * 24);
+  border-radius: calc(var(--u) * 10);
+  background: #FFFDF8;
+  box-shadow: 0 calc(var(--u) * 18) calc(var(--u) * 30) calc(var(--u) * -16) rgba(90, 55, 20, 0.4);
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 14);
+  transform: translate3d(0, -100%, 0);
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+.ok-pp-sheet--out {
+  transform: none;
+  transition: none;
+  animation: ok-pp-out 0.9s cubic-bezier(0.55, 0, 0.75, 0.2) forwards;
+}
+@keyframes ok-pp-out {
+  from { transform: translate3d(0, 0, 0); opacity: 1; }
+  to { transform: translate3d(0, 30%, 0) rotate(-2deg); opacity: 0; }
+}
+.ok-pp-title { height: calc(var(--u) * 16); width: 55%; border-radius: 999px; background: #3A322B; }
+.ok-pp-img { height: calc(var(--u) * 96); border-radius: calc(var(--u) * 8); background: linear-gradient(135deg, #D9D2C8, #A8A097); }
+.ok-pp-img.is-colour { background: linear-gradient(135deg, #F7B183 0%, #E86FA8 50%, #6C8CF5 100%); }
+.ok-pp-line { height: calc(var(--u) * 10); border-radius: 999px; background: #E3DACB; }
+
+/* ============================ DONE PAGE (2026-12-04) ============================ */
+.ok-done-copy .ok-hello { font-size: calc(var(--u) * 132); }
+.ok-done-line {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 16);
+  margin-top: calc(var(--u) * 36);
+  font-family: var(--f-display);
+  font-size: calc(var(--u) * 46);
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.ok-done-line .ok-bob { color: #EE8F54; display: inline-flex; }
+.ok-done-copy .ok-actions { margin-top: calc(var(--u) * 80); }
+.ok-done-stack {
+  position: absolute;
+  z-index: 3;
+  right: calc(var(--u) * 250);
+  top: 50%;
+  width: calc(var(--u) * 300);
+  height: calc(var(--u) * 400);
+  transform: translate3d(0, -55%, 0);
+}
+.ok-done-sheet {
+  transition: none;
+  transform: rotate(calc((var(--i) - 1) * 5deg)) translate3d(calc((var(--i) - 1) * 14px), 0, 0);
+  animation: ok-done-settle 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i) * 0.12s);
+}
+@keyframes ok-done-settle {
+  from { transform: translate3d(0, -40%, 0) rotate(0deg); opacity: 0; }
+}
+.ok .ok-code-error.ok-code-ok, .ok .ok-code-error.ok-code-ok svg { color: var(--ink) !important; fill: currentColor; }
+.ok .ok-code-error.ok-code-ok { margin-top: calc(var(--u) * 28); }
+/* Done page: the name never gets cut. */
+.ok-done-copy { width: calc(var(--u) * 1100); }
+.ok-done-copy .ok-hello { max-width: none; white-space: nowrap; overflow: visible; }
