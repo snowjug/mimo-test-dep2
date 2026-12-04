@@ -384,7 +384,7 @@ export const Mimo3KioskPage: React.FC<Mimo3KioskPageProps> = ({ kioskId = 'SV-00
         <Mimo3XmasScreensaver
           isActive={showScreensaver}
           onTap={() => {
-            playTactileClick();
+            oakSound.wake(); // peaceful wake-up chord
             setShowScreensaver(false);
           }}
         />
@@ -392,7 +392,7 @@ export const Mimo3KioskPage: React.FC<Mimo3KioskPageProps> = ({ kioskId = 'SV-00
         <Mimo3OakScreensaver
           isActive={showScreensaver}
           onTap={() => {
-            playTactileClick();
+            oakSound.wake(); // peaceful wake-up chord
             setShowScreensaver(false);
           }}
         />

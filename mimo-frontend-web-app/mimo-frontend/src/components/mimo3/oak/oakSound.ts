@@ -98,7 +98,64 @@ function bell(freq: number, start: number, dur = 1.1, gain = 0.16) {
   tone(freq * 3.01, start, dur * 0.25, { type: 'sine', gain: gain * 0.08, attack: 0.003 });
 }
 
+/** Soft "pad" note: slow attack, long gentle fade, routed through a light echo (peaceful wake-up chord). */
+let echo: { input: GainNode } | null = null;
+function echoBus(): GainNode | null {
+  const a = audio();
+  if (!a) return null;
+  if (!echo) {
+    const { c, out } = a;
+    const input = c.createGain();
+    const delay = c.createDelay(1.0);
+    delay.delayTime.value = 0.32;
+    const feedback = c.createGain();
+    feedback.gain.value = 0.32;
+    const wet = c.createGain();
+    wet.gain.value = 0.35;
+    const soften = c.createBiquadFilter();
+    soften.type = 'lowpass';
+    soften.frequency.value = 2400;
+    input.connect(out); // dry
+    input.connect(delay);
+    delay.connect(soften);
+    soften.connect(feedback);
+    feedback.connect(delay);
+    soften.connect(wet);
+    wet.connect(out);
+    echo = { input };
+  }
+  return echo.input;
+}
+function pad(freq: number, start: number, dur: number, gain: number) {
+  const a = audio();
+  const bus = echoBus();
+  if (!a || !bus) return;
+  const { c } = a;
+  const t0 = c.currentTime + start;
+  for (const [mult, g, type] of [[1, gain, 'sine'], [2, gain * 0.18, 'sine'], [1.002, gain * 0.5, 'triangle']] as [number, number, OscillatorType][]) {
+    const osc = c.createOscillator();
+    const env = c.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq * mult, t0);
+    env.gain.setValueAtTime(0.0001, t0);
+    env.gain.exponentialRampToValueAtTime(g, t0 + 0.12);
+    env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(env);
+    env.connect(bus);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.05);
+  }
+}
+
 export const oakSound = {
+  /** Screensaver tap: a calm, slowly blooming Cmaj9 chord (C4 G4 B4 D5 E5) with a soft echo. */
+  wake() {
+    pad(261.63, 0, 2.6, 0.05); // C4
+    pad(392.0, 0.09, 2.5, 0.05); // G4
+    pad(493.88, 0.18, 2.4, 0.045); // B4
+    pad(587.33, 0.28, 2.3, 0.045); // D5
+    pad(659.25, 0.4, 2.4, 0.05); // E5
+  },
   tap() {
     tone(620, 0, 0.07, { type: 'triangle', gain: 0.16, glideTo: 380, lowpass: 2600 });
     noise(0, 0.025, { gain: 0.03, from: 2500, to: 1800, q: 0.8 });
