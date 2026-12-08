@@ -319,10 +319,16 @@ exports.printerHardwareNotification = onDocumentUpdated(
           if (Number.isFinite(tonerLevel)) {
             const tonerThreshold = 20;
             const isOutOfToner = tonerLevel <= 0;
+            const resetMs = printer.tonerResetAt?.toDate
+              ? printer.tonerResetAt.toDate().getTime()
+              : (printer.tonerResetAt ? new Date(printer.tonerResetAt).getTime() : 0);
+            const inResetGraceWindow = !isOutOfToner && Number.isFinite(resetMs) && resetMs > 0 && (Date.now() - resetMs < 60 * 60 * 1000);
             const tonerCrossed =
-              (tonerLevel <= tonerThreshold &&
-                (prevTonerLevel > tonerThreshold || !Number.isFinite(prevTonerLevel))) ||
-              (isOutOfToner && prevTonerLevel > 0);
+              !inResetGraceWindow && (
+                (tonerLevel <= tonerThreshold &&
+                  (prevTonerLevel > tonerThreshold || !Number.isFinite(prevTonerLevel))) ||
+                (isOutOfToner && prevTonerLevel > 0)
+              );
 
             if (tonerCrossed) {
               try {

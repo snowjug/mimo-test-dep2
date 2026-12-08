@@ -251,7 +251,15 @@ export interface KioskRestart {
 }
 
 export interface KioskCleaning {
-  status: 'pending' | 'cleaning' | 'done' | 'failed' | null;
+  status: 'pending' | 'waiting_idle' | 'cleaning' | 'done' | 'failed' | null;
+  message: string | null;
+  requestedAt: string | null;
+  updatedAt: string | null;
+  completedAt: string | null;
+}
+
+export interface KioskTonerReset {
+  status: 'pending' | 'waiting_idle' | 'resetting_toner' | 'done' | 'failed' | 'expired' | null;
   message: string | null;
   requestedAt: string | null;
   updatedAt: string | null;
@@ -278,6 +286,7 @@ export interface PrinterInfo {
   inkLevel: number | null;
   paperTracked?: boolean;
   paperRefilledAt?: string | null;
+  tonerResetAt?: string | null;
   panelMessage?: string | null;
 }
 
@@ -303,6 +312,7 @@ export interface KioskLive {
   stats: { jobs: number; completed: number; failed: number; pages: number; revenue: number };
   restart?: KioskRestart | null;
   cleaning?: KioskCleaning | null;
+  tonerReset?: KioskTonerReset | null;
 }
 
 export interface KiosksResponse {

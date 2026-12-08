@@ -85,6 +85,10 @@ function playableOnly(urls: string[]): string[] {
   if (typeof document === 'undefined') return urls;
   const probe = document.createElement('video');
   return urls.filter((u) => {
+    if (/^https?:\/\/([\w-]+\.)?(youtube\.com|youtu\.be)\//i.test(u)) {
+      console.warn('[screensaver] skipping YouTube link (upload an .mp4 instead):', u.slice(0, 120));
+      return false;
+    }
     const ext = (u.split('?')[0].split('.').pop() || '').toLowerCase();
     const mime = VIDEO_MIME[ext];
     if (!mime) return true;
@@ -101,6 +105,12 @@ export function Adds({ isActive, onTap, onTimeoutChange, kioskId }: AddsProps) {
   const [isMutedFallback, setIsMutedFallback] = useState(false);
   const [isVideoReady, setIsVideoReady] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  const applyPlaylist = useCallback((next: string[]) => {
+    setVideos((prev) =>
+      prev.length === next.length && prev.every((url, i) => url === next[i]) ? prev : next
+    );
+  }, []);
 
   // Fetch dynamic screen saver configuration directly from Firestore or admin backend
   useEffect(() => {
@@ -124,7 +134,7 @@ export function Adds({ isActive, onTap, onTimeoutChange, kioskId }: AddsProps) {
                 .map((v: any) => resolveScreensaverMediaUrl(v.stringValue))
                 .filter(Boolean);
               if (videoUrls.length > 0) {
-                setVideos(playableOnly(videoUrls));
+                applyPlaylist(playableOnly(videoUrls));
                 if (fields.playSound && typeof fields.playSound.booleanValue === 'boolean') {
                   setPlaySound(fields.playSound.booleanValue);
                 }
@@ -159,7 +169,7 @@ export function Adds({ isActive, onTap, onTimeoutChange, kioskId }: AddsProps) {
               .map((v: any) => resolveScreensaverMediaUrl(v.stringValue))
               .filter(Boolean);
             if (videoUrls.length > 0) {
-              setVideos(playableOnly(videoUrls));
+              applyPlaylist(playableOnly(videoUrls));
               hasGlobalVideos = true;
             }
           }
@@ -192,8 +202,11 @@ export function Adds({ isActive, onTap, onTimeoutChange, kioskId }: AddsProps) {
               .map((v: string) => resolveScreensaverMediaUrl(v))
               .filter(Boolean);
             if (videoUrls.length > 0) {
-              setVideos(playableOnly(videoUrls));
+              applyPlaylist(playableOnly(videoUrls));
             }
+          } else {
+            // Admin removed every video: drop the stale in-memory playlist so the welcome screen returns.
+            setVideos([]);
           }
           if (typeof data.playSound === 'boolean') {
             setPlaySound(data.playSound);
@@ -210,7 +223,7 @@ export function Adds({ isActive, onTap, onTimeoutChange, kioskId }: AddsProps) {
     fetchScreenSaverConfig();
     const interval = setInterval(fetchScreenSaverConfig, 30000); // Re-check config every 30 seconds
     return () => clearInterval(interval);
-  }, [kioskId, onTimeoutChange]);
+  }, [kioskId, onTimeoutChange, applyPlaylist]);
 
   // Teardown video element and frame buffers cleanly to prevent Pi memory leak
   const purgeVideoBuffers = useCallback(() => {
@@ -242,13 +255,14 @@ export function Adds({ isActive, onTap, onTimeoutChange, kioskId }: AddsProps) {
       setCurrentVideoIndex(0);
       setIsVideoReady(false);
       setIsMutedFallback(false);
-    } else {
-      purgeVideoBuffers();
     }
-    return () => {
-      purgeVideoBuffers();
-    };
-  }, [isActive, purgeVideoBuffers]);
+  }, [isActive]);
+
+  // Release decoder buffers when a <video> element detaches (React passes null for the outgoing element).
+  const setVideoElement = useCallback((el: HTMLVideoElement | null) => {
+    if (!el) purgeVideoBuffers();
+    videoRef.current = el;
+  }, [purgeVideoBuffers]);
 
   const isImageUrl = (url: string) => {
     if (!url) return false;
@@ -264,9 +278,16 @@ export function Adds({ isActive, onTap, onTimeoutChange, kioskId }: AddsProps) {
 
   const handleVideoEnd = useCallback(() => {
     if (videos.length === 0) return;
-    purgeVideoBuffers();
+    if (videos.length === 1) {
+      const vid = videoRef.current;
+      if (vid) {
+        vid.currentTime = 0;
+        vid.play().catch(() => {});
+      }
+      return;
+    }
     setCurrentVideoIndex((prevIndex) => (prevIndex + 1) % videos.length);
-  }, [videos.length, purgeVideoBuffers]);
+  }, [videos.length]);
 
   const handleMediaError = useCallback((failedUrl: string) => {
     console.warn("Media failed to play/load, removing broken URL:", failedUrl);
@@ -305,6 +326,17 @@ export function Adds({ isActive, onTap, onTimeoutChange, kioskId }: AddsProps) {
               try {
                 vid.volume = 1.0;
                 vid.muted = false;
+                // Chrome pauses (rather than errors on) a video that is unmuted without prior user
+                // activation. Detect that, fall back to muted playback so the video keeps running, and
+                // log why there is no sound (kiosk needs --autoplay-policy=no-user-gesture-required).
+                window.setTimeout(() => {
+                  if (vid.isConnected && vid.paused) {
+                    console.warn("[screensaver] unmuted playback was blocked by the autoplay policy; playing muted. Launch the kiosk browser with --autoplay-policy=no-user-gesture-required to enable sound.");
+                    vid.muted = true;
+                    setIsMutedFallback(true);
+                    vid.play().catch(() => {});
+                  }
+                }, 300);
               } catch {
                 vid.muted = true;
               }
@@ -441,7 +473,7 @@ export function Adds({ isActive, onTap, onTimeoutChange, kioskId }: AddsProps) {
             />
           ) : (
             <video 
-              ref={videoRef}
+              ref={setVideoElement}
               key={`${currentVideoIndex}-${currentMediaUrl}`}
               src={currentMediaUrl}
               autoPlay 

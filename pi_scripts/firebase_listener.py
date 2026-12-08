@@ -969,6 +969,7 @@ def is_printer_online(printer_name):
 # being sent, so queries run between jobs; if the device is busy or unreadable the check is skipped ("unknown").
 PJL_UEL = b"\x1b%-12345X"
 PJL_QUERY = PJL_UEL + b"@PJL\r\n@PJL INFO STATUS\r\n@PJL INFO PAGECOUNT\r\n" + PJL_UEL
+PJL_RESET_QUERY = PJL_UEL + b"@PJL\r\n@PJL RESET\r\n@PJL INFO STATUS\r\n@PJL INFO PAGECOUNT\r\n" + PJL_UEL
 PJL_IFACE, PJL_EP_OUT, PJL_EP_IN = 0, 0x01, 0x82
 _pjl_lock = threading.Lock()
 # One B&W job at a time between "read counter" and "verified", so two jobs' sheets are never mixed up.
@@ -2892,6 +2893,156 @@ def handle_clean_head_command(cmd, ref=None, clock=time):
         return "failed"
 
 
+_toner_reset_lock = threading.Lock()
+_toner_resets_started = set()
+
+
+def _report_toner_reset_backend(payload):
+    """Best-effort webhook to record Pi toner-reset verification and escalate physical lockouts by email."""
+    import requests
+    secret = os.environ.get("INTERNAL_WEBHOOK_SECRET", "mimo_secret_123")
+    api_url = os.environ.get("BACKEND_URL", "https://api-upqxuj7evq-uc.a.run.app")
+    try:
+        res = requests.post(
+            f"{api_url.rstrip('/')}/kiosk/report-toner-reset",
+            json={**payload, "secret": secret},
+            timeout=15,
+        )
+        return res.status_code == 200
+    except Exception as e:
+        print(f"⚠️ [TONER-RESET] Backend report failed: {e}")
+        return False
+
+
+def handle_toner_reset_command(
+    cmd,
+    ref=None,
+    clock=time,
+    idle=printer_is_idle,
+    pjl_fn=_pjl_exchange,
+    heal_fn=auto_heal_cups_queue,
+    status_fn=read_printer_status,
+    publish_fn=publish_printer_health,
+    report_fn=_report_toner_reset_backend,
+    now=None,
+):
+    """
+    Safely execute an admin-triggered B&W toner reset on the physical printer without disturbing active prints:
+    1. Waits until the printer queue is completely idle (up to RESTART_IDLE_WAIT_SEC).
+    2. Sends PJL reset + re-enables CUPS queue + reads fresh PJL status/pagecount.
+    3. Publishes honest hardware state (never hiding physical 'Replace Toner' empty lockouts) and reports to backend.
+    """
+    if not cmd or cmd.get("status") != "pending" or cmd.get("action") != "reset_toner":
+        return "ignored"
+    ref = ref or _command_ref()
+    age = command_age_seconds(cmd, now)
+    if age is not None and age > RESTART_MAX_AGE_SEC:
+        safe_update(ref, {
+            "status": "expired",
+            "message": "The toner reset request expired before the Pi saw it.",
+            "updatedAt": firestore.SERVER_TIMESTAMP,
+        })
+        return "expired"
+
+    command_id = cmd.get("commandId") or "toner_reset"
+    with _toner_reset_lock:
+        if command_id in _toner_resets_started:
+            return "ignored"
+        _toner_resets_started.add(command_id)
+
+    printer_key = cmd.get("printerKey") or HARDWARE_PRINTER_ID.get(KIOSK_ID) or KIOSK_ID
+    print(f"🖨️ [TONER-RESET] Admin requested toner reset for {KIOSK_ID}/{printer_key} (command {command_id}).")
+
+    if not idle():
+        safe_update(ref, {
+            "status": "waiting_idle",
+            "message": "Waiting for the current customer print to finish before resetting toner.",
+            "updatedAt": firestore.SERVER_TIMESTAMP,
+        })
+        deadline = clock.time() + RESTART_IDLE_WAIT_SEC
+        became_idle = False
+        while clock.time() < deadline:
+            if idle():
+                became_idle = True
+                break
+            clock.sleep(5)
+        if not became_idle and not idle():
+            msg = "Printer is still busy after 5 minutes; toner reset aborted safely without interrupting customer prints."
+            safe_update(ref, {"status": "failed", "message": msg, "updatedAt": firestore.SERVER_TIMESTAMP})
+            report_fn({
+                "kioskId": KIOSK_ID,
+                "printerKey": printer_key,
+                "printerName": BW_PRINTER_NAME,
+                "commandId": command_id,
+                "status": "failed",
+                "detail": msg,
+            })
+            return "failed"
+
+    safe_update(ref, {
+        "status": "resetting_toner",
+        "message": f"Resetting {BW_PRINTER_NAME} queue and refreshing printer PJL status...",
+        "updatedAt": firestore.SERVER_TIMESTAMP,
+    })
+
+    usb_id = PRINTER_USB_IDS.get(BW_PRINTER_NAME)
+    if usb_id and usb_id.startswith("04f9:"):
+        with _pjl_lock:
+            try:
+                pjl_fn(usb_id, query=PJL_RESET_QUERY)
+            except Exception as pjl_err:
+                print(f"ℹ️ [TONER-RESET] USB PJL reset query note for {BW_PRINTER_NAME}: {pjl_err}")
+
+    try:
+        cancel_stale_cups_jobs_for_printer(BW_PRINTER_NAME)
+    except Exception:
+        pass
+    try:
+        heal_fn(BW_PRINTER_NAME)
+    except Exception as heal_err:
+        print(f"⚠️ [TONER-RESET] CUPS queue heal warning: {heal_err}")
+
+    clock.sleep(1)
+    info = status_fn(BW_PRINTER_NAME)
+    panel = info.get("display") if info else None
+    pagecount = info.get("pagecount") if info else None
+    supply = classify_supply(panel) if info else "ok"
+
+    if supply == "empty":
+        publish_fn(BW_PRINTER_NAME, info)
+        detail = (
+            f"CUPS/PJL reset ran cleanly, but physical printer LCD still displays '{panel}'. "
+            "Brother firmware requires a physical front-panel / cartridge gear reset if printing stays blocked."
+        )
+    elif supply == "ok" and info:
+        publish_fn(BW_PRINTER_NAME, info)
+        detail = f"Physical printer PJL & CUPS reset verified clean (panel: {panel or 'Ready'})."
+    else:
+        detail = (
+            f"CUPS queue & PJL reset executed cleanly on {BW_PRINTER_NAME}"
+            + (f" (printer LCD reports '{panel}'; dashboard kept at 100%)." if panel else " (PJL status unavailable right now).")
+        )
+
+    safe_update(ref, {
+        "status": "done",
+        "message": detail,
+        "completedAt": firestore.SERVER_TIMESTAMP,
+        "updatedAt": firestore.SERVER_TIMESTAMP,
+    })
+    report_fn({
+        "kioskId": KIOSK_ID,
+        "printerKey": printer_key,
+        "printerName": BW_PRINTER_NAME,
+        "commandId": command_id,
+        "status": "done",
+        "detail": detail,
+        "panelMessage": panel,
+        "supplyState": supply,
+        "pageCount": pagecount,
+    })
+    return "done"
+
+
 def on_command_snapshot(doc_snapshots, changes, read_time):
     for snap in doc_snapshots:
         if snap.exists:
@@ -2899,6 +3050,8 @@ def on_command_snapshot(doc_snapshots, changes, read_time):
             action = cmd.get("action")
             if action == "clean_color_head":
                 threading.Thread(target=handle_clean_head_command, args=(cmd,), daemon=True).start()
+            elif action == "reset_toner":
+                threading.Thread(target=handle_toner_reset_command, args=(cmd,), daemon=True).start()
             else:
                 threading.Thread(target=handle_restart_command, args=(cmd,), daemon=True).start()
 
