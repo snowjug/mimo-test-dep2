@@ -564,8 +564,10 @@ const hardwareFor = (hardware, kioskId) =>
         paperCapacity: capacity,
         paperPct: paperLevel === null ? null : Math.max(0, Math.min(100, Math.round((paperLevel / capacity) * 100))),
         tonerLevel: p.tonerLevel === undefined ? null : num0(p.tonerLevel),
+        drumLevel: p.drumLevel === undefined ? null : num0(p.drumLevel),
         inkLevel: p.inkLevel === undefined ? null : num0(p.inkLevel),
         tonerResetAt: A.iso(A.toMillis(p.tonerResetAt)),
+        drumResetAt: A.iso(A.toMillis(p.drumResetAt)),
       };
     });
 
@@ -585,6 +587,9 @@ const cleanView = (c) => commandView(c, (doc) => doc.action === "clean_color_hea
 
 /** Latest admin toner reset request for a kiosk. */
 const tonerResetView = (c) => commandView(c, (doc) => doc.action === "reset_toner");
+
+/** Latest admin drum reset request for a kiosk. */
+const drumResetView = (c) => commandView(c, (doc) => doc.action === "reset_drum");
 
 
 async function loadKiosks(range) {
@@ -658,6 +663,7 @@ async function loadKiosks(range) {
       restart: restartView(commandById.get(id)),
       cleaning: cleanView(commandById.get(id)),
       tonerReset: tonerResetView(commandById.get(id)),
+      drumReset: drumResetView(commandById.get(id)),
     };
   });
   return kiosks;

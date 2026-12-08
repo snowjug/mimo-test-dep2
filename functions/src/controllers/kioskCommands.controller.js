@@ -9,9 +9,38 @@ const A = require("../services/analytics.service");
 const R = require("../services/machineRegistry.service");
 const { isLiveEmailEnvironment, getTransporter } = require("../services/email.service");
 
-const IN_FLIGHT = ["pending", "waiting_idle", "rebooting", "cleaning", "resetting_toner"];
+const IN_FLIGHT = ["pending", "waiting_idle", "rebooting", "cleaning", "resetting_toner", "resetting_drum"];
 // A command that has not finished in this long is treated as stuck, so the admin may send a new one.
 const IN_FLIGHT_MAX_MS = 10 * 60 * 1000;
+
+const SUPPLY_RESET_CONFIG = {
+  toner: {
+    action: "reset_toner",
+    label: "Toner",
+    maintType: "toner_reset",
+    notifType: "TONER_RESET",
+    notifPrefix: "toner_reset",
+    levelField: "tonerLevel",
+    atField: "tonerResetAt",
+    pageCountField: "tonerResetPageCount",
+    byField: "tonerResetBy",
+    pendingMessage: "Waiting for the Pi to verify idle printer and reset toner state.",
+    logTag: "TONER-RESET",
+  },
+  drum: {
+    action: "reset_drum",
+    label: "Drum",
+    maintType: "drum_reset",
+    notifType: "DRUM_RESET",
+    notifPrefix: "drum_reset",
+    levelField: "drumLevel",
+    atField: "drumResetAt",
+    pageCountField: "drumResetPageCount",
+    byField: "drumResetBy",
+    pendingMessage: "Waiting for the Pi to verify idle printer and reset drum state.",
+    logTag: "DRUM-RESET",
+  },
+};
 
 async function validateKioskAndCheckConflict(kioskId, conflictError) {
   if (!A.KIOSK_ID_PATTERN.test(kioskId)) return { error: { status: 400, message: "Unknown kiosk" } };
@@ -30,37 +59,37 @@ async function validateKioskAndCheckConflict(kioskId, conflictError) {
   return { statusDoc, cmdDoc, machineDoc };
 }
 
-async function sendTonerResetEmail({
+async function sendSupplyResetEmail(cfg, {
   commandId,
   kioskId,
   kioskName,
   printerKey,
   printerName,
-  previousTonerLevel,
+  previousSupplyLevel,
   previousPanelMessage,
   pageCount,
   actor,
 }) {
-  const subject = `MIMO Toner Reset Alert - ${printerName} (${kioskId})`;
-  const prevPctText = Number.isFinite(previousTonerLevel) ? `${previousTonerLevel}%` : "Unknown";
+  const subject = `MIMO ${cfg.label} Reset Alert - ${printerName} (${kioskId})`;
+  const prevPctText = Number.isFinite(previousSupplyLevel) ? `${previousSupplyLevel}%` : "Unknown";
   const body =
-    `MIMO Kiosk Toner Reset Alert\n\n` +
-    `Alert Type: Toner Reset Executed (Admin Dashboard)\n` +
+    `MIMO Kiosk ${cfg.label} Reset Alert\n\n` +
+    `Alert Type: ${cfg.label} Reset Executed (Admin Dashboard)\n` +
     `Printer ID: ${printerKey}\n` +
     `Printer: ${printerName}\n` +
     `Kiosk: ${kioskId}${kioskName ? ` (${kioskName})` : ""}\n` +
     `Printer Type: B&W\n` +
-    `Previous Toner Level: ${prevPctText}\n` +
+    `Previous ${cfg.label} Level: ${prevPctText}\n` +
     `Previous Panel Message: ${previousPanelMessage || "None"}\n` +
-    `New Dashboard Toner Level: 100%\n` +
+    `New Dashboard ${cfg.label} Level: 100%\n` +
     `Page Counter Baseline: ${pageCount !== null ? pageCount : "Unavailable"}\n` +
     `Triggered By: ${actor}\n` +
     `Command ID: ${commandId}\n\n` +
-    `Action Summary: Toner level reset to 100% in Admin Dashboard and an idle-safe reset command (reset_toner) has been dispatched to the kiosk Pi.\n`;
+    `Action Summary: ${cfg.label} level reset to 100% in Admin Dashboard and an idle-safe reset command (${cfg.action}) has been dispatched to the kiosk Pi.\n`;
 
-  const notifRef = db.collection("email_notifications").doc(`toner_reset_${commandId}`);
+  const notifRef = db.collection("email_notifications").doc(`${cfg.notifPrefix}_${commandId}`);
   const payload = {
-    type: "TONER_RESET",
+    type: cfg.notifType,
     commandId,
     kioskId,
     printerKey,
@@ -87,7 +116,7 @@ async function sendTonerResetEmail({
     await notifRef.set({ ...payload, status: "DELIVERED" }).catch(() => {});
     return { sent: true, mock: false };
   } catch (mailErr) {
-    console.error(`[TONER-RESET] Email failed for ${printerKey}:`, mailErr.message || mailErr);
+    console.error(`[${cfg.logTag}] Email failed for ${printerKey}:`, mailErr.message || mailErr);
     await notifRef.set({ ...payload, status: "FAILED", error: mailErr.message || String(mailErr) }).catch(() => {});
     return { sent: false, error: mailErr.message || String(mailErr) };
   }
@@ -246,13 +275,12 @@ const postAdminKioskCleanColorHead = async (req, res) => {
 };
 
 /**
- * Admin -> kiosk safe B&W toner reset.
- * 1. Validates kiosk/printer (B&W only) and refuses concurrent in-flight maintenance commands.
- * 2. Updates hardware/printers.{printerKey} with tonerLevel=100, supplyState="ok", tonerResetAt, tonerResetPageCount.
- * 3. Writes kiosk_commands/{kioskId} with action="reset_toner", status="pending" so the Pi runs its idle-safe USB/PJL/CUPS reset sequence.
- * 4. Sends an alert/confirmation email to visionprintt@gmail.com and logs the event in printer_maintenance.
+ * Shared safe B&W supply reset ("toner" or "drum") triggered by an Admin from Edge Guardian -> Network.
+ * Validates B&W printer & idle-safe lock, updates hardware/printers, queues kiosk_commands/{kioskId},
+ * records printer_maintenance, and sends a company confirmation email to visionprintt@gmail.com.
  */
-const postAdminKioskResetToner = async (req, res) => {
+const executeBwSupplyReset = async (kind, req, res) => {
+  const cfg = SUPPLY_RESET_CONFIG[kind];
   try {
     const kioskId = String(req.params.kioskId || "");
     const requestedKey = req.body && typeof req.body.printerKey === "string" ? req.body.printerKey.trim() : "";
@@ -284,84 +312,92 @@ const postAdminKioskResetToner = async (req, res) => {
     const existing = hardware[printerKey] || {};
     const isColor = existing.type === "color" || printerKey.toUpperCase().includes("COLOR");
     if (isColor) {
-      return res.status(400).json({ error: "Toner reset applies only to B&W laser printers" });
+      return res.status(400).json({ error: `${cfg.label} reset applies only to B&W laser printers` });
     }
 
     const actor = (req.admin && req.admin.email) || "admin";
     const commandId = crypto.randomUUID();
     const now = admin.firestore.FieldValue.serverTimestamp();
     const pageCount = Number.isFinite(existing.pageCount) ? existing.pageCount : null;
-    const previousTonerLevel = Number.isFinite(Number(existing.tonerLevel)) ? Number(existing.tonerLevel) : null;
+    const rawLevel = existing[cfg.levelField] !== undefined ? existing[cfg.levelField] : existing.tonerLevel;
+    const previousSupplyLevel = Number.isFinite(Number(rawLevel)) ? Number(rawLevel) : null;
     const previousPanelMessage = existing.panelMessage || null;
     const kioskName = machines.get(kioskId)?.name || check.machineDoc?.data()?.name || kioskId;
     const printerName = existing.printerName || existing.name || printerKey;
 
+    const hwPatch = {
+      tonerLevel: 100,
+      supplyState: "ok",
+      panelMessage: null,
+      [cfg.levelField]: 100,
+      [cfg.atField]: now,
+      [cfg.pageCountField]: pageCount,
+      [cfg.byField]: actor,
+    };
+
+    const maintDoc = {
+      commandId,
+      kioskId,
+      printerKey,
+      printerName,
+      type: cfg.maintType,
+      trigger: "manual_admin_dashboard",
+      status: "pending",
+      previousPanelMessage,
+      pageCountAtReset: pageCount,
+      requestedBy: actor,
+      createdAt: now,
+      ...(kind === "toner" ? { previousTonerLevel: previousSupplyLevel } : { previousDrumLevel: previousSupplyLevel }),
+    };
+
     await Promise.all([
-      hwRef.set({
-        [printerKey]: {
-          tonerLevel: 100,
-          supplyState: "ok",
-          panelMessage: null,
-          tonerResetAt: now,
-          tonerResetPageCount: pageCount,
-          tonerResetBy: actor,
-        },
-      }, { merge: true }),
+      hwRef.set({ [printerKey]: hwPatch }, { merge: true }),
       db.collection("kiosk_commands").doc(kioskId).set({
         kioskId,
         printerKey,
         printerName,
-        action: "reset_toner",
+        action: cfg.action,
         status: "pending",
         commandId,
-        message: "Waiting for the Pi to verify idle printer and reset toner state.",
+        message: cfg.pendingMessage,
         requestedBy: actor,
         requestedAt: now,
         updatedAt: now,
       }),
-      db.collection("printer_maintenance").doc(commandId).set({
-        commandId,
-        kioskId,
-        printerKey,
-        printerName,
-        type: "toner_reset",
-        trigger: "manual_admin_dashboard",
-        status: "pending",
-        previousTonerLevel,
-        previousPanelMessage,
-        pageCountAtReset: pageCount,
-        requestedBy: actor,
-        createdAt: now,
-      }),
+      db.collection("printer_maintenance").doc(commandId).set(maintDoc),
     ]);
 
-    const emailResult = await sendTonerResetEmail({
+    const emailResult = await sendSupplyResetEmail(cfg, {
       commandId,
       kioskId,
       kioskName,
       printerKey,
       printerName,
-      previousTonerLevel,
+      previousSupplyLevel,
       previousPanelMessage,
       pageCount,
       actor,
     });
 
-    console.log(`[KIOSK-COMMAND] Toner reset requested for ${kioskId}/${printerKey} (${commandId})`);
+    console.log(`[KIOSK-COMMAND] ${cfg.label} reset requested for ${kioskId}/${printerKey} (${commandId})`);
     return res.json({
       commandId,
       status: "pending",
-      action: "reset_toner",
+      action: cfg.action,
       kioskId,
       printerKey,
+      [cfg.levelField]: 100,
       tonerLevel: 100,
       emailSent: Boolean(emailResult.sent),
     });
   } catch (err) {
-    console.error("[KIOSK-COMMAND] Toner reset request failed:", err);
-    return res.status(500).json({ error: "Could not send the toner reset request" });
+    console.error(`[KIOSK-COMMAND] ${cfg.label} reset request failed:`, err);
+    return res.status(500).json({ error: `Could not send the ${kind} reset request` });
   }
 };
+
+const postAdminKioskResetToner = (req, res) => executeBwSupplyReset("toner", req, res);
+const postAdminKioskResetDrum = (req, res) => executeBwSupplyReset("drum", req, res);
 
 module.exports = {
   postAdminKioskRestart,
@@ -369,5 +405,6 @@ module.exports = {
   postAdminKioskVerify,
   postAdminKioskCleanColorHead,
   postAdminKioskResetToner,
+  postAdminKioskResetDrum,
 };
 

@@ -35,6 +35,7 @@ class TonerResetCommandTests(unittest.TestCase):
     def setUp(self):
         self.L = _load_listener()
         self.L._toner_resets_started.clear()
+        self.L._drum_resets_started.clear()
 
     def test_ignores_other_actions_or_non_pending_status(self):
         ref = FakeRef()
@@ -153,6 +154,41 @@ class TonerResetCommandTests(unittest.TestCase):
             )
         self.assertEqual(first, "done")
         self.assertEqual(second, "ignored")
+
+    def test_drum_reset_waits_for_idle_executes_pjl_and_reports_to_drum_endpoint(self):
+        ref = FakeRef()
+        clock = FakeClock()
+        idle_seq = mock.Mock(side_effect=[False, True])
+        pjl_mock = mock.Mock(return_value="@PJL INFO STATUS\r\nDISPLAY=\"Ready\"\r\n")
+        heal_mock = mock.Mock()
+        status_mock = mock.Mock(return_value={"pagecount": 12101, "display": "Ready", "status_code": 10001, "online": True})
+        publish_mock = mock.Mock()
+        report_mock = mock.Mock(return_value=True)
+
+        cmd = {"action": "reset_drum", "status": "pending", "commandId": "drum_ok1", "printerKey": "SV-002-BW"}
+        with mock.patch.multiple(self.L, KIOSK_ID="SV-002", BW_PRINTER_NAME="Brother_HL_L2440DW_series"), \
+             mock.patch.object(self.L, "cancel_stale_cups_jobs_for_printer"):
+            res = self.L.handle_drum_reset_command(
+                cmd, ref=ref, clock=clock, idle=idle_seq,
+                pjl_fn=pjl_mock, heal_fn=heal_mock, status_fn=status_mock,
+                publish_fn=publish_mock, report_fn=report_mock,
+            )
+
+        self.assertEqual(res, "done")
+        self.assertEqual([u["status"] for u in ref.updates], ["waiting_idle", "resetting_drum", "done"])
+        pjl_mock.assert_called_once()
+        heal_mock.assert_called_once_with("Brother_HL_L2440DW_series")
+        publish_mock.assert_called_once()
+        self.assertEqual(report_mock.call_args.args[0]["supplyState"], "ok")
+
+        # Duplicate commandId is ignored, and busy abort stays safe
+        self.assertEqual(self.L.handle_drum_reset_command(cmd, ref=ref), "ignored")
+        busy_cmd = {"action": "reset_drum", "status": "pending", "commandId": "drum_busy"}
+        with mock.patch.multiple(self.L, KIOSK_ID="SV-002", BW_PRINTER_NAME="Brother_HL_L2440DW_series"):
+            self.assertEqual(
+                self.L.handle_drum_reset_command(busy_cmd, ref=FakeRef(), clock=FakeClock(), idle=lambda: False, pjl_fn=mock.Mock(), report_fn=mock.Mock()),
+                "failed",
+            )
 
 
 if __name__ == "__main__":

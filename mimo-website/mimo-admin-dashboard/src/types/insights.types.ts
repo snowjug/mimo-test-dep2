@@ -266,6 +266,14 @@ export interface KioskTonerReset {
   completedAt: string | null;
 }
 
+export interface KioskDrumReset {
+  status: 'pending' | 'waiting_idle' | 'resetting_drum' | 'done' | 'failed' | 'expired' | null;
+  message: string | null;
+  requestedAt: string | null;
+  updatedAt: string | null;
+  completedAt: string | null;
+}
+
 
 export interface JobsResponse {
   range: { from: string; to: string };
@@ -283,10 +291,12 @@ export interface PrinterInfo {
   paperCapacity: number;
   paperPct: number | null;
   tonerLevel: number | null;
+  drumLevel?: number | null;
   inkLevel: number | null;
   paperTracked?: boolean;
   paperRefilledAt?: string | null;
   tonerResetAt?: string | null;
+  drumResetAt?: string | null;
   panelMessage?: string | null;
 }
 
@@ -313,6 +323,7 @@ export interface KioskLive {
   restart?: KioskRestart | null;
   cleaning?: KioskCleaning | null;
   tonerReset?: KioskTonerReset | null;
+  drumReset?: KioskDrumReset | null;
 }
 
 export interface KiosksResponse {
