@@ -10,7 +10,7 @@ process.env.INTERNAL_WEBHOOK_SECRET = "test-toner-webhook-secret-123";
 const fake = createFakeFirestore();
 fake.install();
 
-const { postAdminKioskResetToner } = require("../src/controllers/kioskCommands.controller");
+const { postAdminKioskResetToner, postAdminKioskResetDrum } = require("../src/controllers/kioskCommands.controller");
 const { getAdminKiosks } = require("../src/controllers/adminInsights.controller");
 const { createKioskRouter } = require("../src/routes/kiosk.routes");
 const { isColorJob } = require("../src/services/printJob.service");
@@ -19,6 +19,8 @@ const { printerHardwareNotification } = require("../src/triggers/printJob.trigge
 const router = createKioskRouter({ db: fake.db, admin: fake.admin, isColorJob, CASHFREE_BASE_URL: "", cashfreeHeaders: {}, axios: null });
 const reportLayer = router.stack.find((l) => l.route && l.route.path === "/report-toner-reset" && l.route.methods.post).route.stack;
 const reportTonerReset = reportLayer[reportLayer.length - 1].handle;
+const reportDrumLayer = router.stack.find((l) => l.route && l.route.path === "/report-drum-reset" && l.route.methods.post).route.stack;
+const reportDrumReset = reportDrumLayer[reportDrumLayer.length - 1].handle;
 
 function response() {
   return { code: 200, body: undefined, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; }, set() { return this; } };
@@ -27,6 +29,12 @@ function response() {
 async function callResetToner(kioskId, body = {}, adminUser = { email: "ops@mimo.in" }) {
   const res = response();
   await postAdminKioskResetToner({ params: { kioskId }, body, admin: adminUser }, res);
+  return res;
+}
+
+async function callResetDrum(kioskId, body = {}, adminUser = { email: "ops@mimo.in" }) {
+  const res = response();
+  await postAdminKioskResetDrum({ params: { kioskId }, body, admin: adminUser }, res);
   return res;
 }
 
@@ -198,6 +206,99 @@ test("printerHardwareNotification suppresses duplicate Low Toner email shortly a
     });
     assert.equal(sent.length, 1);
     assert.match(sent[0].subject, /OUT OF TONER/i);
+  } finally {
+    nodemailer.createTransport = origCreateTransport;
+  }
+});
+
+test("postAdminKioskResetDrum resets B&W drum baseline, dispatches reset_drum Pi command, exposes drumReset in GET /admin/kiosks, and sends MIMO Drum Reset Alert", async () => {
+  fake.reset({
+    system_status: { "SV-002": { lastSeen: new Date() } },
+    hardware: {
+      printers: {
+        "SV-002-BW": { type: "bw", printerName: "Brother HL-L2440DW", tonerLevel: 20, supplyState: "low", panelMessage: "Drum End Soon", pageCount: 12100 },
+        "SV-002-COLOR": { type: "color", printerName: "Epson L3250", inkLevel: 85, paperLevel: 50 },
+      },
+    },
+  });
+
+  const res = await callResetDrum("SV-002", { printerKey: "SV-002-BW" });
+  assert.equal(res.code, 200);
+  assert.equal(res.body.action, "reset_drum");
+  assert.equal(res.body.drumLevel, 100);
+  assert.equal(res.body.tonerLevel, 100);
+  assert.equal(res.body.emailSent, true);
+
+  const hw = fake.data("hardware").printers["SV-002-BW"];
+  assert.equal(hw.drumLevel, 100);
+  assert.equal(hw.tonerLevel, 100);
+  assert.equal(hw.supplyState, "ok");
+  assert.equal(hw.panelMessage, null);
+  assert.equal(hw.drumResetPageCount, 12100);
+  assert.equal(hw.drumResetBy, "ops@mimo.in");
+  assert.ok(hw.drumResetAt);
+
+  const cmd = fake.data("kiosk_commands")["SV-002"];
+  assert.equal(cmd.action, "reset_drum");
+  assert.equal(cmd.status, "pending");
+
+  const maint = fake.data("printer_maintenance")[res.body.commandId];
+  assert.equal(maint.type, "drum_reset");
+  assert.equal(maint.pageCountAtReset, 12100);
+
+  const notif = fake.data("email_notifications")[`drum_reset_${res.body.commandId}`];
+  assert.equal(notif.recipient, "visionprintt@gmail.com");
+  assert.match(notif.subject, /MIMO Drum Reset Alert/i);
+
+  // Rejects colour printers and concurrent commands (409)
+  assert.equal((await callResetDrum("SV-002", { printerKey: "SV-002-COLOR" })).code, 400);
+  await fake.db.collection("kiosk_commands").doc("SV-002").update({ updatedAt: new Date() });
+  assert.equal((await callResetToner("SV-002", { printerKey: "SV-002-BW" })).code, 409);
+
+  // GET /admin/kiosks shows drumReset cleanly without polluting tonerReset/restart/cleaning
+  // (fakeFirestore.set({ [key]: patch }) does not recursively resolve nested serverTimestamp() sentinels)
+  await fake.db.collection("hardware").doc("printers").update({ "SV-002-BW.drumResetAt": new Date() });
+  const kiosksRes = response();
+  await getAdminKiosks({ query: {} }, kiosksRes);
+  const sv002 = kiosksRes.body.kiosks.find((k) => k.kioskId === "SV-002");
+  assert.equal(sv002.drumReset.status, "pending");
+  assert.equal(sv002.tonerReset, null);
+  assert.ok(sv002.printers.find((p) => p.key === "SV-002-BW").drumResetAt);
+
+  // /kiosk/report-drum-reset records physical completion and escalates Replace Drum empty lockouts
+  const unauth = response();
+  await reportDrumReset({ body: { kioskId: "SV-002", secret: "wrong" } }, unauth);
+  assert.equal(unauth.code, 403);
+
+  const emptyRes = response();
+  await reportDrumReset({
+    body: {
+      secret: "test-toner-webhook-secret-123",
+      kioskId: "SV-002",
+      printerKey: "SV-002-BW",
+      commandId: "cmd_drum_empty",
+      status: "done",
+      supplyState: "empty",
+      panelMessage: "Replace Drum",
+      pageCount: 12100,
+    },
+  }, emptyRes);
+  assert.equal(emptyRes.code, 200);
+  assert.match(fake.data("email_notifications").drum_report_cmd_drum_empty.subject, /Drum Reset Physical Action Needed/i);
+});
+
+test("printerHardwareNotification suppresses duplicate Low alert shortly after drumResetAt", async () => {
+  const sent = [];
+  const origCreateTransport = nodemailer.createTransport;
+  nodemailer.createTransport = () => ({ sendMail: async (msg) => { sent.push(msg); return { messageId: "m2" }; } });
+  try {
+    await printerHardwareNotification.run({
+      data: {
+        before: { data: () => ({ "SV-002-BW": { type: "bw", tonerLevel: 100 } }) },
+        after: { data: () => ({ "SV-002-BW": { type: "bw", tonerLevel: 20, drumResetAt: new Date(Date.now() - 5 * 60 * 1000) } }) },
+      },
+    });
+    assert.equal(sent.length, 0);
   } finally {
     nodemailer.createTransport = origCreateTransport;
   }

@@ -10,7 +10,7 @@ import { ErrorBanner } from '../../components/insights/InsightBits';
 import { LevelBar } from '../../components/ui/shared';
 import { describeRange } from '../../lib/dateRange';
 import { inr, timeAgo, statFontSize, clockTime } from '../../lib/format';
-import type { KioskLive, KioskRestart, KioskCleaning, KioskTonerReset, PrinterInfo } from '../../types/insights.types';
+import type { KioskLive, KioskRestart, KioskCleaning, KioskTonerReset, KioskDrumReset, PrinterInfo } from '../../types/insights.types';
 
 const RESTART_LABEL: Record<string, string> = {
   pending: 'Restart requested',
@@ -40,6 +40,16 @@ const TONER_RESET_LABEL: Record<string, string> = {
   expired: 'Toner reset expired',
 };
 const TONER_RESET_RUNNING = ['pending', 'waiting_idle', 'resetting_toner'];
+
+const DRUM_RESET_LABEL: Record<string, string> = {
+  pending: 'Drum reset requested',
+  waiting_idle: 'Waiting for customer print to finish',
+  resetting_drum: 'Resetting drum on printer…',
+  done: 'Drum reset complete',
+  failed: 'Drum reset failed',
+  expired: 'Drum reset expired',
+};
+const DRUM_RESET_RUNNING = ['pending', 'waiting_idle', 'resetting_drum'];
 
 interface CommandView {
   status: string | null;
@@ -80,6 +90,10 @@ const TonerResetStatus: React.FC<{ t: KioskTonerReset }> = ({ t }) => (
   <CommandStatusLine cmd={t} labels={TONER_RESET_LABEL} running={TONER_RESET_RUNNING} activeTone="text-blue-600" />
 );
 
+const DrumResetStatus: React.FC<{ d: KioskDrumReset }> = ({ d }) => (
+  <CommandStatusLine cmd={d} labels={DRUM_RESET_LABEL} running={DRUM_RESET_RUNNING} activeTone="text-violet-600" />
+);
+
 
 /** Live machine status. Online = the Raspberry Pi sent a heartbeat in the last 5 minutes. */
 export const KiosksPage: React.FC = () => {
@@ -113,8 +127,8 @@ export const KiosksPage: React.FC = () => {
 
   const [confirmClean, setConfirmClean] = useState<KioskLive | null>(null);
   const [cleaningActive, setCleaningActive] = useState(false);
-  const [confirmTonerReset, setConfirmTonerReset] = useState<{ kiosk: KioskLive; printer: PrinterInfo; supply: number } | null>(null);
-  const [tonerResetting, setTonerResetting] = useState(false);
+  const [confirmSupplyReset, setConfirmSupplyReset] = useState<{ kind: 'toner' | 'drum'; kiosk: KioskLive; printer: PrinterInfo; supply: number } | null>(null);
+  const [supplyResetting, setSupplyResetting] = useState(false);
 
   const requestClean = async () => {
     if (!confirmClean) return;
@@ -132,21 +146,22 @@ export const KiosksPage: React.FC = () => {
     }
   };
 
-  const requestTonerReset = async () => {
-    if (!confirmTonerReset) return;
-    setTonerResetting(true);
+  const requestSupplyReset = async () => {
+    if (!confirmSupplyReset) return;
+    setSupplyResetting(true);
     setActionError('');
+    const endpoint = confirmSupplyReset.kind === 'drum' ? 'reset-drum' : 'reset-toner';
     try {
-      await api.post(`/admin/kiosks/${encodeURIComponent(confirmTonerReset.kiosk.kioskId)}/reset-toner`, {
-        printerKey: confirmTonerReset.printer.key,
+      await api.post(`/admin/kiosks/${encodeURIComponent(confirmSupplyReset.kiosk.kioskId)}/${endpoint}`, {
+        printerKey: confirmSupplyReset.printer.key,
       });
-      setConfirmTonerReset(null);
+      setConfirmSupplyReset(null);
       q.refresh();
     } catch (err) {
       setActionError(errorMessage(err));
-      setConfirmTonerReset(null);
+      setConfirmSupplyReset(null);
     } finally {
-      setTonerResetting(false);
+      setSupplyResetting(false);
     }
   };
 
@@ -230,6 +245,7 @@ export const KiosksPage: React.FC = () => {
               {k.restart && <RestartStatus r={k.restart} />}
               {k.cleaning && <CleanStatus c={k.cleaning} />}
               {k.tonerReset && <TonerResetStatus t={k.tonerReset} />}
+              {k.drumReset && <DrumResetStatus d={k.drumReset} />}
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
               <a
@@ -294,14 +310,28 @@ export const KiosksPage: React.FC = () => {
                         </button>
                       )}
                       {supply !== null && p.type !== 'color' && (
-                        <button
-                          type="button"
-                          disabled={busy !== null || tonerResetting || (!!k.tonerReset?.status && TONER_RESET_RUNNING.includes(k.tonerReset.status))}
-                          onClick={() => setConfirmTonerReset({ kiosk: k, printer: p, supply })}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold border border-blue-500/30 text-blue-600 hover:bg-blue-500/10 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          {tonerResetting && confirmTonerReset?.printer.key === p.key ? <Loader2 size={12} className="animate-spin" /> : <RotateCcw size={12} />} Reset Toner
-                        </button>
+                        <>
+                          {(['toner', 'drum'] as const).map((kind) => {
+                            const isDrum = kind === 'drum';
+                            const cmdRunning = (!!k.tonerReset?.status && TONER_RESET_RUNNING.includes(k.tonerReset.status)) ||
+                              (!!k.drumReset?.status && DRUM_RESET_RUNNING.includes(k.drumReset.status));
+                            const isThisSpinning = supplyResetting && confirmSupplyReset?.printer.key === p.key && confirmSupplyReset?.kind === kind;
+                            const colorCls = isDrum
+                              ? 'border-violet-500/30 text-violet-600 hover:bg-violet-500/10'
+                              : 'border-blue-500/30 text-blue-600 hover:bg-blue-500/10';
+                            return (
+                              <button
+                                key={kind}
+                                type="button"
+                                disabled={busy !== null || supplyResetting || cmdRunning}
+                                onClick={() => setConfirmSupplyReset({ kind, kiosk: k, printer: p, supply })}
+                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold border ${colorCls} cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed`}
+                              >
+                                {isThisSpinning ? <Loader2 size={12} className="animate-spin" /> : <RotateCcw size={12} />} {isDrum ? 'Reset Drum' : 'Reset Toner'}
+                              </button>
+                            );
+                          })}
+                        </>
                       )}
                     </div>
                   </div>
@@ -389,43 +419,48 @@ export const KiosksPage: React.FC = () => {
           </div>
         </div>
       )}
-      {confirmTonerReset && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn" role="dialog" aria-modal="true">
-          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
-            <div className="flex items-center gap-2">
-              <RotateCcw size={18} className="text-blue-500" />
-              <h3 className="font-bold text-base text-[var(--text-1)]">
-                Reset Toner on {confirmTonerReset.kiosk.name} ({confirmTonerReset.printer.key})?
-              </h3>
-            </div>
-            <p className="text-xs text-[var(--text-2)]">
-              Current indicator: <span className="font-bold text-[var(--text-1)]">{confirmTonerReset.supply}%</span>
-              {confirmTonerReset.printer.panelMessage && (
-                <> · Printer panel: <span className="font-mono">{confirmTonerReset.printer.panelMessage}</span></>
-              )}
-            </p>
-            <ul className="text-xs text-[var(--text-2)] space-y-1.5 list-disc pl-4">
-              <li>Verifies no customer print is running (waits up to 5 minutes for active prints to finish before touching the printer).</li>
-              <li>Sends a safe CUPS/USB PJL reset command to the B&amp;W printer on the Pi, re-reads printer health, and resets the dashboard toner indicator to 100%.</li>
-              <li>Sends a confirmation email alert to <span className="font-mono">visionprintt@gmail.com</span> and records the reset in maintenance history.</li>
-              <li>Note: If Brother hardware firmware is holding a hard &quot;Replace Toner&quot; motor stop on its LCD, confirm physical cartridge/front-panel reset on-site if it stays blocked.</li>
-              {!confirmTonerReset.kiosk.online && (
-                <li className="text-amber-600 font-semibold">This kiosk is offline right now. Dashboard resets immediately and the Pi executes when it reconnects.</li>
-              )}
-            </ul>
-            <div className="pt-3 flex items-center justify-end gap-2 border-t border-[var(--border)]">
-              <button type="button" onClick={() => setConfirmTonerReset(null)}
-                className="px-4 py-2 rounded-xl border border-[var(--border)] text-xs font-bold text-[var(--text-2)] hover:bg-[var(--surface-2)] cursor-pointer">
-                Cancel
-              </button>
-              <button type="button" onClick={requestTonerReset} disabled={tonerResetting}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50">
-                {tonerResetting ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />} Reset Toner Now
-              </button>
+      {confirmSupplyReset && (() => {
+        const isDrum = confirmSupplyReset.kind === 'drum';
+        const label = isDrum ? 'Drum' : 'Toner';
+        const lower = label.toLowerCase();
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fadeIn" role="dialog" aria-modal="true">
+            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
+              <div className="flex items-center gap-2">
+                <RotateCcw size={18} className={isDrum ? 'text-violet-500' : 'text-blue-500'} />
+                <h3 className="font-bold text-base text-[var(--text-1)]">
+                  Reset {label} on {confirmSupplyReset.kiosk.name} ({confirmSupplyReset.printer.key})?
+                </h3>
+              </div>
+              <p className="text-xs text-[var(--text-2)]">
+                Current indicator: <span className="font-bold text-[var(--text-1)]">{confirmSupplyReset.supply}%</span>
+                {confirmSupplyReset.printer.panelMessage && (
+                  <> · Printer panel: <span className="font-mono">{confirmSupplyReset.printer.panelMessage}</span></>
+                )}
+              </p>
+              <ul className="text-xs text-[var(--text-2)] space-y-1.5 list-disc pl-4">
+                <li>Verifies no customer print is running (waits up to 5 minutes for active prints to finish before touching the printer).</li>
+                <li>Sends a safe CUPS/USB PJL {lower} reset command to the B&amp;W printer on the Pi, re-reads printer health, and resets the dashboard indicator to 100%.</li>
+                <li>Sends a confirmation email alert to <span className="font-mono">visionprintt@gmail.com</span> and records the reset in maintenance history.</li>
+                <li>Note: If Brother hardware firmware is holding a hard &quot;{isDrum ? 'Replace Drum / Drum Stop' : 'Replace Toner'}&quot; motor stop on its LCD, confirm physical {isDrum ? 'drum counter' : 'cartridge/front-panel'} reset on-site if it stays blocked.</li>
+                {!confirmSupplyReset.kiosk.online && (
+                  <li className="text-amber-600 font-semibold">This kiosk is offline right now. Dashboard resets immediately and the Pi executes when it reconnects.</li>
+                )}
+              </ul>
+              <div className="pt-3 flex items-center justify-end gap-2 border-t border-[var(--border)]">
+                <button type="button" onClick={() => setConfirmSupplyReset(null)}
+                  className="px-4 py-2 rounded-xl border border-[var(--border)] text-xs font-bold text-[var(--text-2)] hover:bg-[var(--surface-2)] cursor-pointer">
+                  Cancel
+                </button>
+                <button type="button" onClick={requestSupplyReset} disabled={supplyResetting}
+                  className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl ${isDrum ? 'bg-violet-600 hover:bg-violet-700' : 'bg-blue-600 hover:bg-blue-700'} text-white text-xs font-bold cursor-pointer disabled:opacity-50`}>
+                  {supplyResetting ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />} Reset {label} Now
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 };

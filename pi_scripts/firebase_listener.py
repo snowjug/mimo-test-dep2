@@ -2893,29 +2893,44 @@ def handle_clean_head_command(cmd, ref=None, clock=time):
         return "failed"
 
 
-_toner_reset_lock = threading.Lock()
+_supply_reset_lock = threading.Lock()
 _toner_resets_started = set()
+_drum_resets_started = set()
 
 
-def _report_toner_reset_backend(payload):
-    """Best-effort webhook to record Pi toner-reset verification and escalate physical lockouts by email."""
+def _report_supply_reset_backend(endpoint, payload, log_tag="TONER-RESET"):
+    """Best-effort webhook to record Pi supply-reset verification and escalate physical lockouts by email."""
     import requests
     secret = os.environ.get("INTERNAL_WEBHOOK_SECRET", "mimo_secret_123")
     api_url = os.environ.get("BACKEND_URL", "https://api-upqxuj7evq-uc.a.run.app")
     try:
         res = requests.post(
-            f"{api_url.rstrip('/')}/kiosk/report-toner-reset",
+            f"{api_url.rstrip('/')}{endpoint}",
             json={**payload, "secret": secret},
             timeout=15,
         )
         return res.status_code == 200
     except Exception as e:
-        print(f"⚠️ [TONER-RESET] Backend report failed: {e}")
+        print(f"⚠️ [{log_tag}] Backend report failed: {e}")
         return False
 
 
-def handle_toner_reset_command(
+def _report_toner_reset_backend(payload):
+    return _report_supply_reset_backend("/kiosk/report-toner-reset", payload, log_tag="TONER-RESET")
+
+
+def _report_drum_reset_backend(payload):
+    return _report_supply_reset_backend("/kiosk/report-drum-reset", payload, log_tag="DRUM-RESET")
+
+
+def _execute_supply_reset_command(
     cmd,
+    *,
+    expected_action,
+    label,
+    in_progress_status,
+    started_set,
+    default_report_fn,
     ref=None,
     clock=time,
     idle=printer_is_idle,
@@ -2923,40 +2938,45 @@ def handle_toner_reset_command(
     heal_fn=auto_heal_cups_queue,
     status_fn=read_printer_status,
     publish_fn=publish_printer_health,
-    report_fn=_report_toner_reset_backend,
+    report_fn=None,
     now=None,
 ):
     """
-    Safely execute an admin-triggered B&W toner reset on the physical printer without disturbing active prints:
+    Safely execute an admin-triggered B&W supply reset (toner or drum) on the physical printer without
+    disturbing active prints:
     1. Waits until the printer queue is completely idle (up to RESTART_IDLE_WAIT_SEC).
     2. Sends PJL reset + re-enables CUPS queue + reads fresh PJL status/pagecount.
-    3. Publishes honest hardware state (never hiding physical 'Replace Toner' empty lockouts) and reports to backend.
+    3. Publishes honest hardware state (never hiding physical 'Replace Toner/Drum' empty lockouts) and reports to backend.
     """
-    if not cmd or cmd.get("status") != "pending" or cmd.get("action") != "reset_toner":
+    if not cmd or cmd.get("status") != "pending" or cmd.get("action") != expected_action:
         return "ignored"
     ref = ref or _command_ref()
+    lower_label = label.lower()
+    log_tag = f"{label.upper()}-RESET"
+    report_callback = report_fn or default_report_fn
+
     age = command_age_seconds(cmd, now)
     if age is not None and age > RESTART_MAX_AGE_SEC:
         safe_update(ref, {
             "status": "expired",
-            "message": "The toner reset request expired before the Pi saw it.",
+            "message": f"The {lower_label} reset request expired before the Pi saw it.",
             "updatedAt": firestore.SERVER_TIMESTAMP,
         })
         return "expired"
 
-    command_id = cmd.get("commandId") or "toner_reset"
-    with _toner_reset_lock:
-        if command_id in _toner_resets_started:
+    command_id = cmd.get("commandId") or expected_action
+    with _supply_reset_lock:
+        if command_id in started_set:
             return "ignored"
-        _toner_resets_started.add(command_id)
+        started_set.add(command_id)
 
     printer_key = cmd.get("printerKey") or HARDWARE_PRINTER_ID.get(KIOSK_ID) or KIOSK_ID
-    print(f"🖨️ [TONER-RESET] Admin requested toner reset for {KIOSK_ID}/{printer_key} (command {command_id}).")
+    print(f"🖨️ [{log_tag}] Admin requested {lower_label} reset for {KIOSK_ID}/{printer_key} (command {command_id}).")
 
     if not idle():
         safe_update(ref, {
             "status": "waiting_idle",
-            "message": "Waiting for the current customer print to finish before resetting toner.",
+            "message": f"Waiting for the current customer print to finish before resetting {lower_label}.",
             "updatedAt": firestore.SERVER_TIMESTAMP,
         })
         deadline = clock.time() + RESTART_IDLE_WAIT_SEC
@@ -2967,9 +2987,9 @@ def handle_toner_reset_command(
                 break
             clock.sleep(5)
         if not became_idle and not idle():
-            msg = "Printer is still busy after 5 minutes; toner reset aborted safely without interrupting customer prints."
+            msg = f"Printer is still busy after 5 minutes; {lower_label} reset aborted safely without interrupting customer prints."
             safe_update(ref, {"status": "failed", "message": msg, "updatedAt": firestore.SERVER_TIMESTAMP})
-            report_fn({
+            report_callback({
                 "kioskId": KIOSK_ID,
                 "printerKey": printer_key,
                 "printerName": BW_PRINTER_NAME,
@@ -2980,7 +3000,7 @@ def handle_toner_reset_command(
             return "failed"
 
     safe_update(ref, {
-        "status": "resetting_toner",
+        "status": in_progress_status,
         "message": f"Resetting {BW_PRINTER_NAME} queue and refreshing printer PJL status...",
         "updatedAt": firestore.SERVER_TIMESTAMP,
     })
@@ -2991,7 +3011,7 @@ def handle_toner_reset_command(
             try:
                 pjl_fn(usb_id, query=PJL_RESET_QUERY)
             except Exception as pjl_err:
-                print(f"ℹ️ [TONER-RESET] USB PJL reset query note for {BW_PRINTER_NAME}: {pjl_err}")
+                print(f"ℹ️ [{log_tag}] USB PJL reset query note for {BW_PRINTER_NAME}: {pjl_err}")
 
     try:
         cancel_stale_cups_jobs_for_printer(BW_PRINTER_NAME)
@@ -3000,7 +3020,7 @@ def handle_toner_reset_command(
     try:
         heal_fn(BW_PRINTER_NAME)
     except Exception as heal_err:
-        print(f"⚠️ [TONER-RESET] CUPS queue heal warning: {heal_err}")
+        print(f"⚠️ [{log_tag}] CUPS queue heal warning: {heal_err}")
 
     clock.sleep(1)
     info = status_fn(BW_PRINTER_NAME)
@@ -3012,14 +3032,14 @@ def handle_toner_reset_command(
         publish_fn(BW_PRINTER_NAME, info)
         detail = (
             f"CUPS/PJL reset ran cleanly, but physical printer LCD still displays '{panel}'. "
-            "Brother firmware requires a physical front-panel / cartridge gear reset if printing stays blocked."
+            "Brother firmware requires a physical front-panel / cartridge reset if printing stays blocked."
         )
     elif supply == "ok" and info:
         publish_fn(BW_PRINTER_NAME, info)
-        detail = f"Physical printer PJL & CUPS reset verified clean (panel: {panel or 'Ready'})."
+        detail = f"Physical printer PJL & CUPS {lower_label} reset verified clean (panel: {panel or 'Ready'})."
     else:
         detail = (
-            f"CUPS queue & PJL reset executed cleanly on {BW_PRINTER_NAME}"
+            f"CUPS queue & PJL {lower_label} reset executed cleanly on {BW_PRINTER_NAME}"
             + (f" (printer LCD reports '{panel}'; dashboard kept at 100%)." if panel else " (PJL status unavailable right now).")
         )
 
@@ -3029,7 +3049,7 @@ def handle_toner_reset_command(
         "completedAt": firestore.SERVER_TIMESTAMP,
         "updatedAt": firestore.SERVER_TIMESTAMP,
     })
-    report_fn({
+    report_callback({
         "kioskId": KIOSK_ID,
         "printerKey": printer_key,
         "printerName": BW_PRINTER_NAME,
@@ -3043,6 +3063,68 @@ def handle_toner_reset_command(
     return "done"
 
 
+def handle_toner_reset_command(
+    cmd,
+    ref=None,
+    clock=time,
+    idle=printer_is_idle,
+    pjl_fn=_pjl_exchange,
+    heal_fn=auto_heal_cups_queue,
+    status_fn=read_printer_status,
+    publish_fn=publish_printer_health,
+    report_fn=None,
+    now=None,
+):
+    return _execute_supply_reset_command(
+        cmd,
+        expected_action="reset_toner",
+        label="Toner",
+        in_progress_status="resetting_toner",
+        started_set=_toner_resets_started,
+        default_report_fn=_report_toner_reset_backend,
+        ref=ref,
+        clock=clock,
+        idle=idle,
+        pjl_fn=pjl_fn,
+        heal_fn=heal_fn,
+        status_fn=status_fn,
+        publish_fn=publish_fn,
+        report_fn=report_fn,
+        now=now,
+    )
+
+
+def handle_drum_reset_command(
+    cmd,
+    ref=None,
+    clock=time,
+    idle=printer_is_idle,
+    pjl_fn=_pjl_exchange,
+    heal_fn=auto_heal_cups_queue,
+    status_fn=read_printer_status,
+    publish_fn=publish_printer_health,
+    report_fn=None,
+    now=None,
+):
+    return _execute_supply_reset_command(
+        cmd,
+        expected_action="reset_drum",
+        label="Drum",
+        in_progress_status="resetting_drum",
+        started_set=_drum_resets_started,
+        default_report_fn=_report_drum_reset_backend,
+        ref=ref,
+        clock=clock,
+        idle=idle,
+        pjl_fn=pjl_fn,
+        heal_fn=heal_fn,
+        status_fn=status_fn,
+        publish_fn=publish_fn,
+        report_fn=report_fn,
+        now=now,
+    )
+
+
 def on_command_snapshot(doc_snapshots, changes, read_time):
     for snap in doc_snapshots:
         if snap.exists:
@@ -3052,6 +3134,8 @@ def on_command_snapshot(doc_snapshots, changes, read_time):
                 threading.Thread(target=handle_clean_head_command, args=(cmd,), daemon=True).start()
             elif action == "reset_toner":
                 threading.Thread(target=handle_toner_reset_command, args=(cmd,), daemon=True).start()
+            elif action == "reset_drum":
+                threading.Thread(target=handle_drum_reset_command, args=(cmd,), daemon=True).start()
             else:
                 threading.Thread(target=handle_restart_command, args=(cmd,), daemon=True).start()
 
