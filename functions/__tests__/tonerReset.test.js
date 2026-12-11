@@ -163,7 +163,10 @@ test("POST /kiosk/report-toner-reset validates secret, updates maintenance log, 
   }, okRes);
   assert.equal(okRes.code, 200);
   assert.equal(fake.data("printer_maintenance").cmd1.status, "done");
-  assert.deepStrictEqual(fake.data("email_notifications"), {}, "normal completion with commandId does not duplicate backend email");
+  const okEmail = fake.data("email_notifications").toner_report_cmd1;
+  assert.equal(okEmail.recipient, "visionprintt@gmail.com");
+  assert.match(okEmail.subject, /MIMO Toner Reset Complete/i);
+  assert.match(okEmail.body, /Toner is reset to 100%/i);
 
   // Physical firmware empty lockout -> sends physical action needed alert
   const emptyRes = response();
@@ -285,9 +288,44 @@ test("postAdminKioskResetDrum resets B&W drum baseline, dispatches reset_drum Pi
   }, emptyRes);
   assert.equal(emptyRes.code, 200);
   assert.match(fake.data("email_notifications").drum_report_cmd_drum_empty.subject, /Drum Reset Physical Action Needed/i);
+
+  // Normal drum completion also sends completion email
+  const drumOkRes = response();
+  await reportDrumReset({
+    body: {
+      secret: "test-toner-webhook-secret-123",
+      kioskId: "SV-002",
+      printerKey: "SV-002-BW",
+      commandId: "cmd_drum_done",
+      status: "done",
+      supplyState: "ok",
+      panelMessage: "Ready",
+      pageCount: 12101,
+    },
+  }, drumOkRes);
+  assert.equal(drumOkRes.code, 200);
+  assert.match(fake.data("email_notifications").drum_report_cmd_drum_done.subject, /MIMO Drum Reset Complete/i);
 });
 
-test("printerHardwareNotification suppresses duplicate Low alert shortly after drumResetAt", async () => {
+test("postAdminKioskResetDrum preserves genuine Toner Low warning while resetting drumLevel to 100", async () => {
+  fake.reset({
+    system_status: { "SV-002": { lastSeen: new Date() } },
+    hardware: {
+      printers: {
+        "SV-002-BW": { type: "bw", printerName: "Brother HL-L2440DW", tonerLevel: 20, supplyState: "low", panelMessage: "Toner Low", pageCount: 24838 },
+      },
+    },
+  });
+  const res = await callResetDrum("SV-002", { printerKey: "SV-002-BW" });
+  assert.equal(res.code, 200);
+  assert.equal(res.body.drumLevel, 100);
+  assert.equal(res.body.tonerLevel, 20);
+  const hw = fake.data("hardware").printers["SV-002-BW"];
+  assert.equal(hw.drumLevel, 100);
+  assert.equal(hw.tonerLevel, 20);
+});
+
+test("printerHardwareNotification suppresses duplicate Low alert shortly after drumResetAt and alerts on Low Drum", async () => {
   const sent = [];
   const origCreateTransport = nodemailer.createTransport;
   nodemailer.createTransport = () => ({ sendMail: async (msg) => { sent.push(msg); return { messageId: "m2" }; } });
@@ -299,6 +337,16 @@ test("printerHardwareNotification suppresses duplicate Low alert shortly after d
       },
     });
     assert.equal(sent.length, 0);
+
+    // Low Drum alert fires when drumLevel drops <= 20 outside grace window
+    await printerHardwareNotification.run({
+      data: {
+        before: { data: () => ({ "SV-002-BW": { type: "bw", drumLevel: 100 } }) },
+        after: { data: () => ({ "SV-002-BW": { type: "bw", drumLevel: 20 } }) },
+      },
+    });
+    assert.equal(sent.length, 1);
+    assert.match(sent[0].subject, /Low Drum/i);
   } finally {
     nodemailer.createTransport = origCreateTransport;
   }

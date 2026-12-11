@@ -59,6 +59,15 @@ interface CommandView {
   completedAt: string | null;
 }
 
+const IN_FLIGHT_MAX_MS = 10 * 60 * 1000;
+const isCommandActive = (cmd: CommandView | null | undefined, running: string[]) => {
+  if (!cmd?.status || !running.includes(cmd.status)) return false;
+  const ts = cmd.updatedAt || cmd.requestedAt;
+  if (!ts) return true;
+  const ms = Date.parse(ts);
+  return !Number.isFinite(ms) || Date.now() - ms < IN_FLIGHT_MAX_MS;
+};
+
 const CommandStatusLine: React.FC<{
   cmd: CommandView;
   labels: Record<string, string>;
@@ -67,10 +76,11 @@ const CommandStatusLine: React.FC<{
 }> = ({ cmd, labels, running, activeTone = 'text-amber-600' }) => {
   if (!cmd.status) return null;
   const isFailure = cmd.status === 'failed' || cmd.status === 'expired';
+  const active = isCommandActive(cmd, running);
   const tone = cmd.status === 'done' ? 'text-emerald-600' : isFailure ? 'text-rose-600' : activeTone;
   return (
     <p className={`mt-1 text-xs ${tone}`}>
-      {running.includes(cmd.status) && <Loader2 size={11} className="inline animate-spin mr-1 -mt-0.5" />}
+      {active && <Loader2 size={11} className="inline animate-spin mr-1 -mt-0.5" />}
       <span className="font-bold">{labels[cmd.status] ?? cmd.status}</span>
       {cmd.message && !['pending', 'waiting_idle'].includes(cmd.status) && <span className="text-[var(--text-2)]"> · {cmd.message}</span>}
       <span className="text-[var(--text-3)]"> · {clockTime(cmd.completedAt || cmd.updatedAt || cmd.requestedAt)}</span>
@@ -129,6 +139,7 @@ export const KiosksPage: React.FC = () => {
   const [cleaningActive, setCleaningActive] = useState(false);
   const [confirmSupplyReset, setConfirmSupplyReset] = useState<{ kind: 'toner' | 'drum'; kiosk: KioskLive; printer: PrinterInfo; supply: number } | null>(null);
   const [supplyResetting, setSupplyResetting] = useState(false);
+  const [supplyModalError, setSupplyModalError] = useState('');
 
   const requestClean = async () => {
     if (!confirmClean) return;
@@ -150,6 +161,7 @@ export const KiosksPage: React.FC = () => {
     if (!confirmSupplyReset) return;
     setSupplyResetting(true);
     setActionError('');
+    setSupplyModalError('');
     const endpoint = confirmSupplyReset.kind === 'drum' ? 'reset-drum' : 'reset-toner';
     try {
       await api.post(`/admin/kiosks/${encodeURIComponent(confirmSupplyReset.kiosk.kioskId)}/${endpoint}`, {
@@ -158,8 +170,9 @@ export const KiosksPage: React.FC = () => {
       setConfirmSupplyReset(null);
       q.refresh();
     } catch (err) {
-      setActionError(errorMessage(err));
-      setConfirmSupplyReset(null);
+      const msg = errorMessage(err);
+      setActionError(msg);
+      setSupplyModalError(msg);
     } finally {
       setSupplyResetting(false);
     }
@@ -296,6 +309,9 @@ export const KiosksPage: React.FC = () => {
                     <p className="text-[11px] font-bold text-[var(--text-2)] mb-2">{p.type === 'color' ? 'Colour printer' : 'B&W printer'} <span className="font-mono text-[var(--text-3)]">({p.key})</span></p>
                     {p.paperPct !== null && <LevelBar value={p.paperPct} label={`Paper tray · ${p.paperLevel}/${p.paperCapacity} sheets`} />}
                     {supply !== null && <div className="mt-3"><LevelBar value={supply} label={p.type === 'color' ? 'Ink reserve' : 'Toner'} /></div>}
+                    {p.type !== 'color' && p.drumLevel !== undefined && p.drumLevel !== null && (
+                      <div className="mt-3"><LevelBar value={p.drumLevel} label="Drum" /></div>
+                    )}
                     <div className="mt-3 flex flex-wrap gap-2">
                       {p.paperPct !== null && (
                         <button type="button" disabled={busy !== null} onClick={() => restock(p, 'paper')}
@@ -313,9 +329,9 @@ export const KiosksPage: React.FC = () => {
                         <>
                           {(['toner', 'drum'] as const).map((kind) => {
                             const isDrum = kind === 'drum';
-                            const cmdRunning = (!!k.tonerReset?.status && TONER_RESET_RUNNING.includes(k.tonerReset.status)) ||
-                              (!!k.drumReset?.status && DRUM_RESET_RUNNING.includes(k.drumReset.status));
+                            const cmdRunning = isCommandActive(k.tonerReset, TONER_RESET_RUNNING) || isCommandActive(k.drumReset, DRUM_RESET_RUNNING);
                             const isThisSpinning = supplyResetting && confirmSupplyReset?.printer.key === p.key && confirmSupplyReset?.kind === kind;
+                            const targetSupply = isDrum ? (p.drumLevel ?? supply) : supply;
                             const colorCls = isDrum
                               ? 'border-violet-500/30 text-violet-600 hover:bg-violet-500/10'
                               : 'border-blue-500/30 text-blue-600 hover:bg-blue-500/10';
@@ -324,7 +340,10 @@ export const KiosksPage: React.FC = () => {
                                 key={kind}
                                 type="button"
                                 disabled={busy !== null || supplyResetting || cmdRunning}
-                                onClick={() => setConfirmSupplyReset({ kind, kiosk: k, printer: p, supply })}
+                                onClick={() => {
+                                  setSupplyModalError('');
+                                  setConfirmSupplyReset({ kind, kiosk: k, printer: p, supply: targetSupply });
+                                }}
                                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold border ${colorCls} cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed`}
                               >
                                 {isThisSpinning ? <Loader2 size={12} className="animate-spin" /> : <RotateCcw size={12} />} {isDrum ? 'Reset Drum' : 'Reset Toner'}
@@ -447,8 +466,13 @@ export const KiosksPage: React.FC = () => {
                   <li className="text-amber-600 font-semibold">This kiosk is offline right now. Dashboard resets immediately and the Pi executes when it reconnects.</li>
                 )}
               </ul>
+              {supplyModalError && (
+                <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 font-semibold">
+                  {supplyModalError}
+                </div>
+              )}
               <div className="pt-3 flex items-center justify-end gap-2 border-t border-[var(--border)]">
-                <button type="button" onClick={() => setConfirmSupplyReset(null)}
+                <button type="button" onClick={() => { setSupplyModalError(''); setConfirmSupplyReset(null); }}
                   className="px-4 py-2 rounded-xl border border-[var(--border)] text-xs font-bold text-[var(--text-2)] hover:bg-[var(--surface-2)] cursor-pointer">
                   Cancel
                 </button>

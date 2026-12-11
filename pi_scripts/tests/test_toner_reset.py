@@ -190,6 +190,59 @@ class TonerResetCommandTests(unittest.TestCase):
                 "failed",
             )
 
+    def test_publish_printer_health_respects_reset_baseline_and_separates_drum(self):
+        class FakeHwDoc:
+            def __init__(self, current):
+                self.current = current
+                self.written = []
+
+            def get(self):
+                snap = mock.Mock()
+                snap.exists = True
+                snap.to_dict.return_value = {"SV-002-BW": dict(self.current)}
+                return snap
+
+            def set(self, data, merge=False):
+                self.written.append(data["SV-002-BW"])
+
+        def run_publish(existing, info):
+            doc = FakeHwDoc(existing)
+            fake_db = mock.Mock()
+            fake_db.collection.return_value.document.return_value = doc
+            with mock.patch.multiple(self.L, db=fake_db, KIOSK_ID="SV-002"), \
+                 mock.patch.object(self.L, "firestore", mock.Mock(SERVER_TIMESTAMP="TS")):
+                self.L.publish_printer_health("Brother_HL_L2440DW_series", info)
+            return doc.written[-1]
+
+        # 1. Soft 'Toner Low' right after toner reset must stay 100% ok
+        res_suppressed = run_publish(
+            {"tonerResetPageCount": 24837, "tonerResetAt": "2026-12-11T03:32:43Z"},
+            {"pagecount": 24840, "display": "Toner Low"},
+        )
+        self.assertEqual((res_suppressed["supplyState"], res_suppressed["tonerLevel"]), ("ok", 100))
+
+        # 2. Past valid page budget -> legitimately drops to 20%
+        res_aged = run_publish(
+            {"tonerResetPageCount": 24837},
+            {"pagecount": 26100, "display": "Toner Low"},
+        )
+        self.assertEqual((res_aged["supplyState"], res_aged["tonerLevel"]), ("low", 20))
+
+        # 3. Physical empty ('Replace Toner') is never suppressed even 1 page after reset
+        res_empty = run_publish(
+            {"tonerResetPageCount": 24837},
+            {"pagecount": 24838, "display": "Replace Toner"},
+        )
+        self.assertEqual((res_empty["supplyState"], res_empty["tonerLevel"]), ("empty", 0))
+
+        # 4. Drum warning tracks drumLevel separately without zeroing tonerLevel
+        res_drum = run_publish(
+            {"tonerLevel": 100},
+            {"pagecount": 24838, "display": "Drum End Soon"},
+        )
+        self.assertEqual((res_drum["supplyState"], res_drum["drumLevel"]), ("low", 20))
+        self.assertNotIn("tonerLevel", res_drum)
+
 
 if __name__ == "__main__":
     unittest.main()
