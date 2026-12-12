@@ -2092,9 +2092,9 @@
 .ok-slit {
   position: absolute;
   z-index: 3;
-  left: calc(var(--u) * 790);
-  top: calc(var(--u) * 200);
-  width: calc(var(--u) * 640);
+  left: calc(var(--u) * 760);
+  top: calc(var(--u) * 100);
+  width: calc(var(--u) * 768);
   height: calc(var(--u) * 640);
   animation: ok-slit-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both;
 }
@@ -2164,8 +2164,8 @@
   will-change: transform;
   backface-visibility: hidden;
 }
-.ok-slit-lane--colour .ok-pp-sheet { left: calc(var(--u) * 96); }
-.ok-slit-lane--bw .ok-pp-sheet { left: calc(var(--u) * 54); }
+.ok-slit-lane--colour .ok-pp-sheet { left: calc(var(--u) * 128); }
+.ok-slit-lane--bw .ok-pp-sheet { left: calc(var(--u) * 86); }
 .ok-slit .ok-pp-title { height: calc(var(--u) * 12); }
 .ok-slit .ok-pp-img { height: calc(var(--u) * 62); }
 .ok-slit .ok-pp-line { height: calc(var(--u) * 8); }

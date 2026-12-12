@@ -6,13 +6,13 @@ import React from 'react';
  * rounded. Colour prints leave from the left half of the slot, black & white from the right half; the half that
  * is printing glows warm white and its rollers turn. Drawn once; only opacity and transforms animate.
  *
- * viewBox 1200 x 600. The paper exit (slot) is at y 272-352, the shelf at y 336-400.
+ * viewBox 1440 x 600. The paper exit (slot) is at y 272-352, the shelf at y 336-400.
  */
 export const SlitFace: React.FC = () => (
-  <svg className="ok-face" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid meet" aria-hidden>
+  <svg className="ok-face" viewBox="0 0 1440 600" preserveAspectRatio="xMidYMid meet" aria-hidden>
     <defs>
       <clipPath id="okf-round">
-        <rect x="0" y="0" width="1200" height="600" rx="44" />
+        <rect x="0" y="0" width="1440" height="600" rx="44" />
       </clipPath>
       <linearGradient id="okf-body" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stopColor="#2D2D30" />
@@ -62,78 +62,78 @@ export const SlitFace: React.FC = () => (
         <feGaussianBlur stdDeviation="9" />
       </filter>
       <clipPath id="okf-band-top">
-        <path d="M40 170 L430 170 Q470 170 503 148 L617 72 Q650 50 690 50 L1160 50 L1160 282 L40 282 Z" />
+        <path d="M40 170 L430 170 Q470 170 503 148 L617 72 Q650 50 690 50 L1400 50 L1400 282 L40 282 Z" />
       </clipPath>
       <clipPath id="okf-band-bottom">
-        <path d="M40 392 L1160 392 L1160 440 L690 440 Q650 440 617 462 L503 538 Q470 560 430 560 L40 560 Z" />
+        <path d="M40 392 L1400 392 L1400 440 L690 440 Q650 440 617 462 L503 538 Q470 560 430 560 L40 560 Z" />
       </clipPath>
       <clipPath id="okf-shelf-clip">
-        <rect x="18" y="336" width="1164" height="64" rx="16" />
+        <rect x="18" y="336" width="1404" height="64" rx="16" />
       </clipPath>
       <clipPath id="okf-slot-clip">
-        <rect x="72" y="272" width="1056" height="80" rx="14" />
+        <rect x="72" y="272" width="1296" height="80" rx="14" />
       </clipPath>
     </defs>
 
     <g clipPath="url(#okf-round)">
       {/* Machine body */}
-      <rect width="1200" height="600" fill="url(#okf-body)" />
+      <rect width="1440" height="600" fill="url(#okf-body)" />
 
       {/* Upper wood band, stepping up on the right */}
       <g clipPath="url(#okf-band-top)">
-        <rect width="1200" height="600" fill="url(#okf-wood-v)" />
-        <rect width="1200" height="600" filter="url(#okf-grain-v)" opacity="0.75" />
-        <rect x="0" y="262" width="1200" height="20" fill="#000" opacity="0.28" />
+        <rect width="1440" height="600" fill="url(#okf-wood-v)" />
+        <rect width="1440" height="600" filter="url(#okf-grain-v)" opacity="0.75" />
+        <rect x="0" y="262" width="1440" height="20" fill="#000" opacity="0.28" />
       </g>
-      <path d="M40 170 L430 170 Q470 170 503 148 L617 72 Q650 50 690 50 L1160 50" fill="none" stroke="#E0A06A" strokeOpacity="0.55" strokeWidth="3" strokeLinecap="round" />
+      <path d="M40 170 L430 170 Q470 170 503 148 L617 72 Q650 50 690 50 L1400 50" fill="none" stroke="#E0A06A" strokeOpacity="0.55" strokeWidth="3" strokeLinecap="round" />
 
       {/* Lower wood band */}
       <g clipPath="url(#okf-band-bottom)">
-        <rect width="1200" height="600" fill="url(#okf-wood-v)" />
-        <rect width="1200" height="600" filter="url(#okf-grain-v)" opacity="0.75" />
-        <rect x="0" y="392" width="1200" height="34" fill="#000" opacity="0.35" />
+        <rect width="1440" height="600" fill="url(#okf-wood-v)" />
+        <rect width="1440" height="600" filter="url(#okf-grain-v)" opacity="0.75" />
+        <rect x="0" y="392" width="1440" height="34" fill="#000" opacity="0.35" />
       </g>
 
       {/* The slot: dark cavity with the printer's parts, lit warm white on the side that is printing */}
       <g clipPath="url(#okf-slot-clip)">
-        <rect x="72" y="272" width="1056" height="80" fill="url(#okf-slot)" />
+        <rect x="72" y="272" width="1296" height="80" fill="url(#okf-slot)" />
         <path d="M84 300 L120 330 L84 330 Z" fill="#7C7C80" opacity="0.55" />
-        <path d="M1116 300 L1080 330 L1116 330 Z" fill="#7C7C80" opacity="0.55" />
+        <path d="M1356 300 L1320 330 L1356 330 Z" fill="#7C7C80" opacity="0.55" />
         <path d="M232 330 L262 296 L276 296 L276 330 Z" fill="#6B3A18" opacity="0.8" />
-        <rect x="300" y="296" width="300" height="34" rx="5" fill="#18181A" />
-        <rect x="350" y="318" width="190" height="8" rx="4" fill="#3A3A3E" />
+        <rect x="300" y="296" width="380" height="34" rx="5" fill="#18181A" />
+        <rect x="360" y="318" width="250" height="8" rx="4" fill="#3A3A3E" />
         <g className="okf-rollers">
-          {[620, 646, 672, 698].map((x) => (
+          {[700, 726, 752, 778].map((x) => (
             <g key={x}>
               <rect x={x} y="300" width="20" height="30" rx="6" fill="#3B3B3F" />
               <rect className="okf-roll" x={x + 3} y="300" width="14" height="3" rx="1.5" fill="#8D8D93" />
             </g>
           ))}
         </g>
-        <rect x="730" y="303" width="370" height="27" rx="4" fill="#141416" />
-        <rect className="okf-glow okf-glow--colour" x="80" y="266" width="520" height="96" fill="url(#okf-warm)" />
-        <rect className="okf-glow okf-glow--bw" x="600" y="266" width="520" height="96" fill="url(#okf-warm)" />
-        <rect x="72" y="272" width="1056" height="14" fill="#000" opacity="0.55" />
+        <rect x="810" y="303" width="530" height="27" rx="4" fill="#141416" />
+        <rect className="okf-glow okf-glow--colour" x="80" y="266" width="640" height="96" fill="url(#okf-warm)" />
+        <rect className="okf-glow okf-glow--bw" x="720" y="266" width="640" height="96" fill="url(#okf-warm)" />
+        <rect x="72" y="272" width="1296" height="14" fill="#000" opacity="0.55" />
       </g>
 
       {/* Side pillars */}
-      {[0, 1156].map((x) => (
+      {[0, 1396].map((x) => (
         <g key={x}>
           <rect x={x} y="0" width="44" height="600" fill="url(#okf-pillar)" />
           <rect x={x} y="0" width="44" height="600" filter="url(#okf-grain-v)" opacity="0.6" />
         </g>
       ))}
       <rect x="44" y="0" width="5" height="600" fill="#000" opacity="0.35" />
-      <rect x="1151" y="0" width="5" height="600" fill="#000" opacity="0.35" />
+      <rect x="1391" y="0" width="5" height="600" fill="#000" opacity="0.35" />
       {/* Shelf in front of the slot and the pillars */}
-      <rect x="40" y="398" width="1120" height="26" fill="#000" opacity="0.5" filter="url(#okf-soft)" />
+      <rect x="40" y="398" width="1360" height="26" fill="#000" opacity="0.5" filter="url(#okf-soft)" />
       <g clipPath="url(#okf-shelf-clip)">
-        <rect x="18" y="336" width="1164" height="64" fill="url(#okf-shelf)" />
-        <rect x="18" y="336" width="1164" height="64" filter="url(#okf-grain-h)" opacity="0.7" />
-        <rect x="18" y="336" width="1164" height="3" fill="#F2C08E" opacity="0.7" />
-        <rect x="18" y="352" width="1164" height="2" fill="#5A2E10" opacity="0.35" />
-        <ellipse className="okf-glow okf-glow--colour" cx="340" cy="336" rx="240" ry="40" fill="url(#okf-spill)" />
-        <ellipse className="okf-glow okf-glow--bw" cx="860" cy="336" rx="240" ry="40" fill="url(#okf-spill)" />
+        <rect x="18" y="336" width="1404" height="64" fill="url(#okf-shelf)" />
+        <rect x="18" y="336" width="1404" height="64" filter="url(#okf-grain-h)" opacity="0.7" />
+        <rect x="18" y="336" width="1404" height="3" fill="#F2C08E" opacity="0.7" />
+        <rect x="18" y="352" width="1404" height="2" fill="#5A2E10" opacity="0.35" />
+        <ellipse className="okf-glow okf-glow--colour" cx="400" cy="336" rx="290" ry="40" fill="url(#okf-spill)" />
+        <ellipse className="okf-glow okf-glow--bw" cx="1040" cy="336" rx="290" ry="40" fill="url(#okf-spill)" />
       </g>
 
     </g>
