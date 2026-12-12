@@ -2086,104 +2086,62 @@
 .ok-done-copy { width: calc(var(--u) * 1100); }
 .ok-done-copy .ok-hello { max-width: none; white-space: nowrap; overflow: visible; }
 
-/* ============================ WALNUT SLIT (2026-12-12) ============================
-   Mirrors the real MIMO 3.0 front: one wide slit framed in walnut on all four sides, warm white light inside.
-   Colour prints leave from the left half, black & white from the right half. Transforms and opacity only animate. */
+/* ============================ OUTPUT SLOT (2026-12-12) ============================
+   The real MIMO 3.0 output (SlitFace.tsx): walnut pillars and bands, the dark slot, the wood shelf. Colour prints
+   leave from the left half of the slot, black & white from the right half. Only transforms and opacity animate. */
 .ok-slit {
-  --walnut-hi: #8A5A35;
-  --walnut: #5E3A1E;
-  --walnut-lo: #3E2412;
-  --warm: 255, 236, 205;
   position: absolute;
   z-index: 3;
-  left: calc(var(--u) * 800);
-  top: calc(var(--u) * 250);
-  width: calc(var(--u) * 620);
-  height: calc(var(--u) * 600);
+  left: calc(var(--u) * 790);
+  top: calc(var(--u) * 200);
+  width: calc(var(--u) * 640);
+  height: calc(var(--u) * 640);
+  animation: ok-slit-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both;
 }
-/* Walnut bezel: warm wood with a fine grain, a lit top edge and a deeper bottom edge. */
-.ok-slit-frame {
-  position: relative;
-  z-index: 2;
-  height: calc(var(--u) * 116);
-  padding: calc(var(--u) * 32) calc(var(--u) * 36);
-  border-radius: calc(var(--u) * 36);
-  background:
-    radial-gradient(ellipse 38% 28% at 22% 30%, rgba(255, 210, 160, 0.10), transparent 70%),
-    radial-gradient(ellipse 30% 22% at 78% 72%, rgba(30, 12, 2, 0.22), transparent 70%),
-    repeating-linear-gradient(178deg, rgba(255, 214, 170, 0.07) 0 calc(var(--u) * 1.5), transparent calc(var(--u) * 1.5) calc(var(--u) * 6.5)),
-    repeating-linear-gradient(181.5deg, rgba(26, 10, 2, 0.16) 0 calc(var(--u) * 1), transparent calc(var(--u) * 1) calc(var(--u) * 9)),
-    repeating-linear-gradient(176deg, rgba(255, 200, 150, 0.05) 0 calc(var(--u) * 3), transparent calc(var(--u) * 3) calc(var(--u) * 17)),
-    linear-gradient(180deg, var(--walnut-hi) 0%, var(--walnut) 46%, var(--walnut-lo) 100%);
-  box-shadow:
-    inset 0 calc(var(--u) * 2) 0 rgba(255, 214, 170, 0.28),
-    inset 0 calc(var(--u) * -3) 0 rgba(20, 8, 0, 0.35),
-    0 calc(var(--u) * 26) calc(var(--u) * 44) calc(var(--u) * -18) rgba(62, 36, 18, 0.55),
-    0 calc(var(--u) * 6) calc(var(--u) * 12) calc(var(--u) * -4) rgba(62, 36, 18, 0.35);
+@keyframes ok-slit-in {
+  from { opacity: 0; transform: translate3d(0, calc(var(--u) * 18), 0) scale(0.97); }
+  to { opacity: 1; transform: none; }
 }
-/* The opening: recessed under the top lip, filled with warm white light. */
-.ok-slit-opening {
-  position: relative;
-  height: 100%;
-  border-radius: calc(var(--u) * 14);
-  overflow: hidden;
-  background: linear-gradient(180deg, #FFF0D6 0%, #FFF8EC 55%, #FFE9C6 100%);
-  box-shadow:
-    inset 0 calc(var(--u) * 12) calc(var(--u) * 14) calc(var(--u) * -8) rgba(46, 24, 8, 0.75),
-    inset 0 calc(var(--u) * -6) calc(var(--u) * 10) calc(var(--u) * -6) rgba(46, 24, 8, 0.45),
-    0 0 0 calc(var(--u) * 3) rgba(28, 12, 2, 0.55),
-    0 0 calc(var(--u) * 26) rgba(var(--warm), 0.55);
-}
-/* Warm light leaking past the lower lip of the bezel. */
-.ok-slit-frame::after {
-  content: "";
+.ok-face {
   position: absolute;
-  left: 6%;
-  width: 40%;
-  bottom: calc(var(--u) * -34);
-  height: calc(var(--u) * 60);
-  background: radial-gradient(ellipse 50% 50% at 50% 0%, rgba(var(--warm), 0.9), rgba(var(--warm), 0) 70%);
-  pointer-events: none;
-}
-.is-bw .ok-slit-frame::after { left: 54%; }
-.ok-slit-glow {
-  position: absolute;
+  left: 0;
   top: 0;
-  bottom: 0;
-  width: 50%;
-  background: radial-gradient(ellipse 60% 120% at 50% 60%, #FFFFFF 0%, rgba(255, 250, 238, 0.85) 45%, rgba(255, 240, 214, 0) 100%);
-  opacity: 0.35;
-  transition: opacity 1.2s cubic-bezier(0.45, 0, 0.55, 1);
+  width: 100%;
+  height: calc(var(--u) * 320);
+  display: block;
+  overflow: visible;
+  border-radius: calc(var(--u) * 24);
+  filter: drop-shadow(0 calc(var(--u) * 22) calc(var(--u) * 26) rgba(60, 35, 15, 0.28));
 }
-.ok-slit-glow--colour { left: 0; }
-.ok-slit-glow--bw { right: 0; }
-.is-colour .ok-slit-glow--colour,
-.is-bw .ok-slit-glow--bw { opacity: 1; animation: ok-slit-breathe 3.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate; }
-.is-done .ok-slit-glow { animation: none; }
-@keyframes ok-slit-breathe { from { opacity: 0.8; } to { opacity: 1; } }
-
-/* Light falling out of the slit onto the paper and the wall below it, on the side that is printing. */
-.ok-slit-spill {
-  position: absolute;
-  z-index: 0;
-  top: calc(var(--u) * 92);
-  width: calc(var(--u) * 360);
-  height: calc(var(--u) * 300);
-  background: radial-gradient(ellipse 50% 45% at 50% 18%, rgba(255, 226, 178, 0.95) 0%, rgba(255, 226, 178, 0.4) 42%, rgba(255, 226, 178, 0) 75%);
-  pointer-events: none;
-  transition: transform 0.6s ease;
+/* Warm white light inside the slot: the printing side breathes, the other side rests dim. */
+.okf-glow {
+  opacity: 0.18;
+  transition: opacity 1.2s ease;
 }
-.is-colour .ok-slit-spill { left: calc(var(--u) * -25); }
-.is-bw .ok-slit-spill { left: calc(var(--u) * 285); }
+.is-colour .okf-glow--colour,
+.is-bw .okf-glow--bw {
+  opacity: 1;
+  animation: ok-slit-breathe 3.6s ease-in-out infinite alternate;
+}
+.is-done .okf-glow { animation: none; opacity: 0.55; }
+@keyframes ok-slit-breathe { from { opacity: 0.75; } to { opacity: 1; } }
+/* Rollers turn while a sheet is being fed. */
+.okf-roll { transform-box: fill-box; }
+.is-running .okf-roll { animation: ok-roll 0.45s linear infinite; }
+.is-running .okf-roll:nth-of-type(odd) { animation-delay: -0.22s; }
+@keyframes ok-roll {
+  from { transform: translateY(0); opacity: 0.9; }
+  to { transform: translateY(900%); opacity: 0.2; }
+}
 
-/* Paper comes out from the middle of the opening and slides down below the bezel. */
+/* Paper leaves the slot over the shelf, then drops onto the pile below. The window clips only at the slot. */
 .ok-slit-out {
   position: absolute;
-  z-index: 1;
+  z-index: 2;
   left: 0;
   right: 0;
-  top: calc(var(--u) * 58);
-  height: calc(var(--u) * 520);
+  top: calc(var(--u) * 160);
+  height: calc(var(--u) * 470);
   overflow: hidden;
 }
 .ok-slit-lane {
@@ -2195,28 +2153,29 @@
 .ok-slit-lane--colour { left: 0; }
 .ok-slit-lane--bw { left: 50%; }
 .ok-slit .ok-pp-sheet {
-  left: calc(var(--u) * 48);
   top: 0;
-  width: calc(var(--u) * 214);
-  height: calc(var(--u) * 302);
-  padding: calc(var(--u) * 30) calc(var(--u) * 22) calc(var(--u) * 22);
-  gap: calc(var(--u) * 12);
-  border-radius: 0 0 calc(var(--u) * 8) calc(var(--u) * 8);
-  background: linear-gradient(180deg, #FFE7C2 0%, #FFF6E6 14%, #FFFDF8 30%, #FFFDF8 100%);
-  box-shadow: 0 calc(var(--u) * 18) calc(var(--u) * 30) calc(var(--u) * -16) rgba(90, 55, 20, 0.45);
-}
-.ok-slit .ok-pp-img { height: calc(var(--u) * 80); }
-/* Sheets are placed every frame from the printer's timeline (sheetTimeline.ts), so no CSS transitions here:
-   one sheet comes out of the slit, drops, and lands on the pile of sheets already printed. */
-.ok-slit .ok-pp-sheet {
+  width: calc(var(--u) * 170);
+  height: calc(var(--u) * 240);
+  padding: calc(var(--u) * 24) calc(var(--u) * 18) calc(var(--u) * 18);
+  gap: calc(var(--u) * 10);
+  border-radius: calc(var(--u) * 4) calc(var(--u) * 4) calc(var(--u) * 10) calc(var(--u) * 10);
+  background: linear-gradient(180deg, #FFE9C8 0%, #FFF6E8 12%, #FFFDF8 28%, #FFFDF8 100%);
   transition: none;
   will-change: transform;
   backface-visibility: hidden;
 }
+.ok-slit-lane--colour .ok-pp-sheet { left: calc(var(--u) * 96); }
+.ok-slit-lane--bw .ok-pp-sheet { left: calc(var(--u) * 54); }
+.ok-slit .ok-pp-title { height: calc(var(--u) * 12); }
+.ok-slit .ok-pp-img { height: calc(var(--u) * 62); }
+.ok-slit .ok-pp-line { height: calc(var(--u) * 8); }
 .ok-slit .ok-pp-sheet--pile {
   box-shadow: 0 calc(var(--u) * 2) calc(var(--u) * 4) rgba(90, 55, 20, 0.18);
 }
 .ok-slit .ok-pp-sheet--pile:last-child,
 .ok-slit .ok-pp-sheet--moving {
-  box-shadow: 0 calc(var(--u) * 18) calc(var(--u) * 30) calc(var(--u) * -16) rgba(90, 55, 20, 0.45);
+  box-shadow: 0 calc(var(--u) * 16) calc(var(--u) * 26) calc(var(--u) * -14) rgba(70, 40, 15, 0.5);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ok-slit, .is-running .okf-roll, .is-colour .okf-glow--colour, .is-bw .okf-glow--bw { animation: none; }
 }

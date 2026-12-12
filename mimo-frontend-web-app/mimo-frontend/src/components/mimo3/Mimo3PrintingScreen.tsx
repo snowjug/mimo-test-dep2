@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { OakScreen, OakMark, OakSeam } from './oak/OakShell';
 import { Mimo3XmasPrinting } from '../festive/christmas/screens/mimo3/Mimo3XmasPrinting';
+import { SlitFace } from './oak/SlitFace';
 import { TIMING, DROP_MS, exitTimes, laneState, sheetsOut, type LaneTiming } from './oak/sheetTimeline';
 
 interface Mimo3PrintingScreenProps {
@@ -409,17 +410,10 @@ export const Mimo3PrintingScreen: React.FC<Mimo3PrintingScreenProps> = ({
           left half, black & white out of the right half. Every real sheet comes out when the printer pushes it out
           (timed from the printer, see sheetTimeline.ts) and lands on the pile below. */}
       <div
-        className={`ok-slit ${activeSide}${done ? ' is-done' : ''} ok-in-fade`}
-        style={{ '--d': '0.1s' } as React.CSSProperties}
+        className={`ok-slit ${activeSide}${done ? ' is-done' : status === 'Printing' ? ' is-running' : ''}`}
         aria-hidden
       >
-        <div className="ok-slit-frame">
-          <div className="ok-slit-opening">
-            <span className="ok-slit-glow ok-slit-glow--colour" />
-            <span className="ok-slit-glow ok-slit-glow--bw" />
-          </div>
-        </div>
-        <span className="ok-slit-spill" />
+        <SlitFace />
         <div className="ok-slit-out">
           {renderLane('colour', cCount, cState)}
           {renderLane('bw', bCount, bState)}
