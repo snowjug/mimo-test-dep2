@@ -1018,6 +1018,9 @@ _sheet_check_locks = {}
 # Latest supply state per printer ("ok" | "low" | "empty"), refreshed by the heartbeat and before each B&W job.
 printer_supply_state = {}
 HARDWARE_PRINTER_ID = {"CV-001": "CV-001", "SV-002": "SV-002-BW", "SV-003": "SV-003-BW"}
+TONER_RESET_VALID_PAGES = 1200
+DRUM_RESET_VALID_PAGES = 10000
+SUPPLY_RESET_FALLBACK_SEC = 7 * 86400
 # Kill switch: set SHEET_CHECK=false in the service environment to go back to "completed when CUPS finishes".
 SHEET_CHECK_ENABLED = os.environ.get("SHEET_CHECK", "true").lower() == "true"
 SHEET_SLOT_WAIT_SEC = 420   # the previous job is checked to its last page; two jobs' pages must not mix
@@ -1105,9 +1108,55 @@ def classify_supply(display):
         return "ok"
     if re.search(r"\blow\b|soon|near", text):
         return "low"
-    if re.search(r"replace|ended|empty|no toner|stop|install|error|\bout\b", text):
+    if re.search(r"replace|ended|empty|no toner|no drum|stop|install|error|\bout\b", text):
         return "empty"
     return "low"
+
+
+def classify_supply_target(display):
+    """Distinguish Brother drum alerts from toner alerts by front-panel text."""
+    return "drum" if "drum" in (display or "").lower() else "toner"
+
+
+def _ts_to_epoch(val):
+    if val is None:
+        return None
+    if isinstance(val, (int, float)):
+        return float(val) / 1000.0 if val > 1e12 else float(val)
+    if hasattr(val, "timestamp"):
+        try:
+            return float(val.timestamp())
+        except Exception:
+            return None
+    if isinstance(val, str):
+        try:
+            from datetime import datetime
+            return datetime.fromisoformat(val.replace("Z", "+00:00")).timestamp()
+        except Exception:
+            return None
+    return None
+
+
+def _is_soft_warning_suppressed(existing_hw, target, pagecount, now_ts=None):
+    """
+    Keep soft firmware warnings ('Toner Low' / 'Drum End Soon') from overwriting an admin reset back to 20%
+    during the post-reset page budget, while never hiding physical 'empty' motor-stop lockouts.
+    """
+    if not existing_hw:
+        return False
+    at_field = "drumResetAt" if target == "drum" else "tonerResetAt"
+    pc_field = "drumResetPageCount" if target == "drum" else "tonerResetPageCount"
+    max_pages = DRUM_RESET_VALID_PAGES if target == "drum" else TONER_RESET_VALID_PAGES
+
+    reset_pc = existing_hw.get(pc_field)
+    if isinstance(pagecount, int) and isinstance(reset_pc, int):
+        return 0 <= (pagecount - reset_pc) < max_pages
+
+    reset_ts = _ts_to_epoch(existing_hw.get(at_field))
+    if reset_ts is not None:
+        now_val = time.time() if now_ts is None else now_ts
+        return 0 <= (now_val - reset_ts) < SUPPLY_RESET_FALLBACK_SEC
+    return False
 
 
 def read_printer_status(printer_name):
@@ -1254,25 +1303,61 @@ def end_sheet_check(printer_name):
             pass
 
 
-def publish_printer_health(printer_name, info):
+def publish_printer_health(printer_name, info, now_ts=None):
     """Write the printer's panel message and supply state to hardware/printers (drives the backend email alerts)."""
     hw_id = HARDWARE_PRINTER_ID.get(KIOSK_ID)
     if not hw_id or db is None or not info:
         return
-    supply = classify_supply(info.get("display"))
+    display = info.get("display")
+    pagecount = info.get("pagecount")
+    supply = classify_supply(display)
+    target = classify_supply_target(display)
     try:
-        db.collection("hardware").document("printers").set({hw_id: {
+        hw_ref = db.collection("hardware").document("printers")
+        existing_hw = {}
+        try:
+            snap = hw_ref.get()
+            if snap is not None and getattr(snap, "exists", False):
+                existing_hw = (snap.to_dict() or {}).get(hw_id) or {}
+        except Exception:
+            existing_hw = {}
+
+        patch = {
             "kioskId": KIOSK_ID,
             "printerName": printer_name,
-            "panelMessage": info.get("display"),
-            "pageCount": info.get("pagecount"),
-            "supplyState": supply,
-            "paperOut": classify_paper(info.get("display")),
-            # The backend emails when tonerLevel drops to <= 20. PJL gives no percentage on these models, so the
-            # panel's own warning is mapped: ok -> 100, "Toner Low" -> 20, "Replace Toner/Drum" -> 0.
-            "tonerLevel": {"ok": 100, "low": 20, "empty": 0}[supply],
+            "pageCount": pagecount,
+            # The printer's own "No Paper" panel message (see classify_paper); the backend emails when it turns true.
+            "paperOut": classify_paper(display),
             "healthCheckedAt": firestore.SERVER_TIMESTAMP,
-        }}, merge=True)
+        }
+        if supply == "ok":
+            patch.update({
+                "panelMessage": display,
+                "supplyState": "ok",
+                "tonerLevel": 100,
+                "drumLevel": 100,
+            })
+        elif supply == "empty":
+            patch.update({
+                "panelMessage": display,
+                "supplyState": "empty",
+                f"{target}Level": 0,
+            })
+        elif _is_soft_warning_suppressed(existing_hw, target, pagecount, now_ts=now_ts):
+            patch.update({
+                "panelMessage": None,
+                "rawPanelMessage": display,
+                "supplyState": "ok",
+                f"{target}Level": 100,
+            })
+        else:
+            patch.update({
+                "panelMessage": display,
+                "supplyState": "low",
+                f"{target}Level": 20,
+            })
+
+        hw_ref.set({hw_id: patch}, merge=True)
     except Exception as e:
         print(f"⚠️ [PJL] Could not publish printer health: {e}")
 

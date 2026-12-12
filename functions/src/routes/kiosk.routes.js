@@ -830,27 +830,49 @@ function createKioskRouter(dependencies) {
           console.error(`[${logTag}] Failed to record in DB:`, dbErr.message || dbErr);
         }
 
-        const requiresAttentionEmail = resetStatus === "failed" || supplyState === "empty" || !commandId;
-        if (requiresAttentionEmail) {
-          try {
-            const { isLiveEmailEnvironment } = require("../services/email.service");
+        // Always send a completion / status email to visionprintt@gmail.com once the Pi finishes the reset
+        // (or reports a lockout/failure), idempotently tracked per email notification doc.
+        try {
+          const { isLiveEmailEnvironment } = require("../services/email.service");
+          const notifRef = db.collection("email_notifications").doc(`${notifPrefix}_${docId}`);
+          const existingNotif = await notifRef.get().catch(() => null);
+          if (!existingNotif || !existingNotif.exists) {
             const machines = await loadMachinesMap(db);
             const kioskName = machines.get(targetKiosk)?.name || targetKiosk;
             const subject = supplyState === "empty"
               ? `MIMO ${label} Reset Physical Action Needed - ${targetKiosk}`
               : resetStatus === "failed"
                 ? `MIMO ${label} Reset Failed - ${targetKiosk}`
-                : `MIMO ${label} Reset Done - ${targetKiosk}`;
+                : `MIMO ${label} Reset Complete - ${targetKiosk} (${kioskName})`;
+            const actionSummary = supplyState === "empty"
+              ? `${label} reset ran on ${targetPrinter}, but the printer LCD still reports a physical stop (${panelMessage || "Empty"}). Please verify physically on-site.`
+              : resetStatus === "failed"
+                ? `${label} reset did not complete on ${targetPrinter}.`
+                : `${label} is reset to 100% on ${targetPrinter} (${targetKiosk}) and verified cleanly on the machine.`;
             const text =
-              `MIMO B&W ${label} Reset Physical Report\n` +
-              `=====================================\n\n` +
+              `MIMO B&W ${label} Reset Completion Report\n` +
+              `========================================\n\n` +
               `Kiosk: ${targetKiosk} (${kioskName})\n` +
               `Printer ID: ${targetKey}\n` +
               `Printer: ${targetPrinter}\n` +
               `Status: ${resetStatus}\n` +
+              `New Dashboard ${label} Level: ${supplyState === "empty" ? "0%" : "100%"}\n` +
               `Physical LCD Panel: ${panelMessage || "Normal / Ready"}\n` +
               `Page Counter: ${pageCount !== undefined && pageCount !== null ? pageCount : "Unknown"}\n` +
+              `Summary: ${actionSummary}\n` +
               `Details: ${detail || `${label} reset completed cleanly without disturbing customer prints.`}\n`;
+            const notifPayload = {
+              type: notifType,
+              commandId: commandId || null,
+              kioskId: targetKiosk,
+              printerKey: targetKey,
+              printerName: targetPrinter,
+              recipient: "visionprintt@gmail.com",
+              subject,
+              body: text,
+              resetStatus,
+              createdAt: new Date().toISOString(),
+            };
             if (isLiveEmailEnvironment()) {
               const transporter = getTransporter();
               await transporter.sendMail({
@@ -859,20 +881,13 @@ function createKioskRouter(dependencies) {
                 subject,
                 text,
               });
+              await notifRef.set({ ...notifPayload, status: "DELIVERED" }).catch(() => {});
             } else {
-              await db.collection("email_notifications").doc(`${notifPrefix}_${docId}`).set({
-                type: notifType,
-                kioskId: targetKiosk,
-                printerKey: targetKey,
-                subject,
-                body: text,
-                status: "MOCKED_SAFE_ENV",
-                createdAt: new Date().toISOString(),
-              }).catch(() => {});
+              await notifRef.set({ ...notifPayload, status: "MOCKED_SAFE_ENV" }).catch(() => {});
             }
-          } catch (mailErr) {
-            console.error(`[${logTag}] Email sending failed:`, mailErr.message || mailErr);
           }
+        } catch (mailErr) {
+          console.error(`[${logTag}] Email sending failed:`, mailErr.message || mailErr);
         }
 
         return res.json({ success: true, status: resetStatus });

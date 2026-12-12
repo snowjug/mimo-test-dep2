@@ -553,7 +553,7 @@ const hardwareFor = (hardware, kioskId) =>
         paperCapacity: capacity,
         paperPct: paperLevel === null ? null : Math.max(0, Math.min(100, Math.round((paperLevel / capacity) * 100))),
         tonerLevel: p.tonerLevel === undefined ? null : num0(p.tonerLevel),
-        drumLevel: p.drumLevel === undefined ? null : num0(p.drumLevel),
+        drumLevel: type !== "color" ? (p.drumLevel === undefined ? (p.tonerLevel === undefined ? null : 100) : num0(p.drumLevel)) : null,
         inkLevel: p.inkLevel === undefined ? null : num0(p.inkLevel),
         tonerResetAt: A.iso(A.toMillis(p.tonerResetAt)),
         drumResetAt: A.iso(A.toMillis(p.drumResetAt)),

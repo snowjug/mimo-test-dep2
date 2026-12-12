@@ -322,49 +322,51 @@ exports.printerHardwareNotification = onDocumentUpdated(
           }
         }
 
-        // ── 2. LOW & OUT OF TONER ALERT (B&W Printers) ──
-        if (!isColor && printer.tonerLevel !== undefined) {
-          const tonerLevel = Number(printer.tonerLevel);
-          const prevTonerLevel = Number(beforePrinter.tonerLevel);
-
-          if (Number.isFinite(tonerLevel)) {
-            const tonerThreshold = 20;
-            const isOutOfToner = tonerLevel <= 0;
-            const toResetMs = (ts) => (ts?.toDate ? ts.toDate().getTime() : (ts ? new Date(ts).getTime() : 0));
-            const latestResetMs = Math.max(toResetMs(printer.tonerResetAt), toResetMs(printer.drumResetAt));
-            const inResetGraceWindow = !isOutOfToner && Number.isFinite(latestResetMs) && latestResetMs > 0 && (Date.now() - latestResetMs < 60 * 60 * 1000);
-            const tonerCrossed =
+        // ── 2. LOW & OUT OF TONER / DRUM ALERTS (B&W Printers) ──
+        if (!isColor) {
+          const toResetMs = (ts) => (ts?.toDate ? ts.toDate().getTime() : (ts ? new Date(ts).getTime() : 0));
+          const latestResetMs = Math.max(toResetMs(printer.tonerResetAt), toResetMs(printer.drumResetAt));
+          const supplyDefs = [
+            { field: "tonerLevel", label: "Toner", emptySubject: "OUT OF TONER", lowSubject: "Low Toner", actionItem: "toner cartridge" },
+            { field: "drumLevel", label: "Drum", emptySubject: "REPLACE DRUM", lowSubject: "Low Drum", actionItem: "drum unit" },
+          ];
+          for (const def of supplyDefs) {
+            if (printer[def.field] === undefined) continue;
+            const level = Number(printer[def.field]);
+            const prevLevel = Number(beforePrinter[def.field]);
+            if (!Number.isFinite(level)) continue;
+            const threshold = 20;
+            const isOut = level <= 0;
+            const inResetGraceWindow = !isOut && Number.isFinite(latestResetMs) && latestResetMs > 0 && (Date.now() - latestResetMs < 60 * 60 * 1000);
+            const crossed =
               !inResetGraceWindow && (
-                (tonerLevel <= tonerThreshold &&
-                  (prevTonerLevel > tonerThreshold || !Number.isFinite(prevTonerLevel))) ||
-                (isOutOfToner && prevTonerLevel > 0)
+                (level <= threshold && (prevLevel > threshold || !Number.isFinite(prevLevel))) ||
+                (isOut && prevLevel > 0)
               );
+            if (!crossed) continue;
+            try {
+              const alertPrefix = isOut ? def.emptySubject : def.lowSubject;
+              await transporter.sendMail({
+                from: '"Mimo Printing" <visionprintt@gmail.com>',
+                to: "visionprintt@gmail.com",
+                subject: `MIMO ${alertPrefix} Alert - ${printerName}`,
+                text:
+                  `MIMO Kiosk ${alertPrefix} Alert\n\n` +
+                  `Alert Type: ${alertPrefix}\n` +
+                  `Printer ID: ${printerId}\n` +
+                  `Printer: ${printerName}\n` +
+                  `Kiosk: ${kioskId}\n` +
+                  `Printer Type: B&W\n` +
+                  `Alert Threshold: ${threshold}%\n` +
+                  `Current ${def.label} Level: ${level}%\n\n` +
+                  `Recommended Action: Please replace or order a replacement ${def.actionItem}. Printing is ${isOut ? "HALTED" : "at risk"}.`,
+              });
 
-            if (tonerCrossed) {
-              try {
-                const alertPrefix = isOutOfToner ? "OUT OF TONER" : "Low Toner";
-                await transporter.sendMail({
-                  from: '"Mimo Printing" <visionprintt@gmail.com>',
-                  to: "visionprintt@gmail.com",
-                  subject: `MIMO ${alertPrefix} Alert - ${printerName}`,
-                  text:
-                    `MIMO Kiosk ${alertPrefix} Alert\n\n` +
-                    `Alert Type: ${alertPrefix}\n` +
-                    `Printer ID: ${printerId}\n` +
-                    `Printer: ${printerName}\n` +
-                    `Kiosk: ${kioskId}\n` +
-                    `Printer Type: B&W\n` +
-                    `Alert Threshold: ${tonerThreshold}%\n` +
-                    `Current Toner Level: ${tonerLevel}%\n\n` +
-                    `Recommended Action: Please replace or order a replacement toner cartridge. Printing is ${isOutOfToner ? "HALTED" : "at risk"}.`,
-                });
-
-                console.log(
-                  `[EMAIL] ${alertPrefix} notification sent for ${printerId}. Current level: ${tonerLevel}%`
-                );
-              } catch (mailErr) {
-                console.error(`[EMAIL ERROR] Low toner email failed for ${printerId}:`, mailErr.message || mailErr);
-              }
+              console.log(
+                `[EMAIL] ${alertPrefix} notification sent for ${printerId}. Current ${def.label.toLowerCase()} level: ${level}%`
+              );
+            } catch (mailErr) {
+              console.error(`[EMAIL ERROR] ${def.lowSubject} email failed for ${printerId}:`, mailErr.message || mailErr);
             }
           }
         }

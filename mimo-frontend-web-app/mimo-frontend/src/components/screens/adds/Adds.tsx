@@ -391,7 +391,9 @@ export function Adds({ isActive, onTap, onTimeoutChange, kioskId }: AddsProps) {
       }}
     >
       {/* ── BASE LAYER: BUILT-IN AMBIENT MOTION GRAPHICS & LIVE CLOCK (Always Active, Never Black) ── */}
-      <div className="absolute inset-0 flex h-full w-full flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0B0F19] via-[#111827] to-[#1E1B4B] p-10 text-white select-none">
+      {/* z-0 makes this layer its own stacking context: its z-10 children (badge, headline, pills) can no longer
+          paint above the video, which showed the welcome graphics ghosted over the ad. */}
+      <div className="absolute inset-0 z-0 flex h-full w-full flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0B0F19] via-[#111827] to-[#1E1B4B] p-10 text-white select-none">
         {/* Animated Ambient Pulsing Gradient Glows (GPU composited) */}
         <div className="pointer-events-none absolute -left-32 -top-32 h-[480px] w-[480px] rounded-full bg-gradient-to-br from-amber-500/15 via-gold-500/10 to-transparent blur-3xl animate-pulse" />
         <div className="pointer-events-none absolute -bottom-32 -right-32 h-[520px] w-[520px] rounded-full bg-gradient-to-tl from-indigo-600/20 via-purple-600/10 to-transparent blur-3xl animate-pulse" style={{ animationDuration: '4s' }} />
@@ -460,7 +462,7 @@ export function Adds({ isActive, onTap, onTimeoutChange, kioskId }: AddsProps) {
       {/* ── TOP LAYER: CUSTOM PLAYLIST MEDIA (Cross-fades over Base Layer when Ready) ── */}
       {hasMediaPlaylist && currentMediaUrl && (
         <div
-          className="absolute inset-0 h-full w-full pointer-events-none transition-opacity duration-500 ease-in-out"
+          className="absolute inset-0 z-10 h-full w-full pointer-events-none transition-opacity duration-500 ease-in-out"
           style={{ opacity: isImage || isVideoReady ? 1 : 0 }}
         >
           {isImage ? (

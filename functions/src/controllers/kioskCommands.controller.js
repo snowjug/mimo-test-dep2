@@ -329,8 +329,8 @@ const executeBwSupplyReset = async (kind, req, res) => {
     const kioskName = machines.get(kioskId)?.name || check.machineDoc?.data()?.name || kioskId;
     const printerName = existing.printerName || existing.name || printerKey;
 
+    const isTonerPanel = /toner/i.test(previousPanelMessage || "");
     const hwPatch = {
-      tonerLevel: 100,
       supplyState: "ok",
       panelMessage: null,
       [cfg.levelField]: 100,
@@ -338,6 +338,11 @@ const executeBwSupplyReset = async (kind, req, res) => {
       [cfg.pageCountField]: pageCount,
       [cfg.byField]: actor,
     };
+    if (kind === "toner" || !isTonerPanel) {
+      hwPatch.tonerLevel = 100;
+    } else if (Number.isFinite(Number(existing.tonerLevel))) {
+      hwPatch.tonerLevel = Number(existing.tonerLevel);
+    }
 
     const maintDoc = {
       commandId,
@@ -391,7 +396,7 @@ const executeBwSupplyReset = async (kind, req, res) => {
       kioskId,
       printerKey,
       [cfg.levelField]: 100,
-      tonerLevel: 100,
+      tonerLevel: hwPatch.tonerLevel ?? (Number.isFinite(Number(existing.tonerLevel)) ? Number(existing.tonerLevel) : 100),
       emailSent: Boolean(emailResult.sent),
     });
   } catch (err) {
