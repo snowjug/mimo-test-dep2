@@ -38,12 +38,15 @@ interface MachineLocation {
 const MACHINE_IMAGES: Record<string, string> = {
   "CV-001": "/images/machines/cv-raman-block-780.jpg",
   "SV-002": "/images/machines/central-library-780.jpg",
+  // MIMO 3.0 stands beside MIMO 2.0, so the Central Library photo shows where to find it.
+  "SV-003": "/images/machines/central-library-780.jpg",
 };
 
 /** Precise campus coordinates for fallback */
 const FALLBACK_COORDS: Record<string, { latitude: number; longitude: number }> = {
   "CV-001": { latitude: 13.116712, longitude: 77.634768 },
   "SV-002": { latitude: 13.1147477, longitude: 77.635318 },
+  "SV-003": { latitude: 13.1147477, longitude: 77.635318 },
 };
 
 /** Same four machines as before, used only until the /api/machines fetch resolves (and if it fails). */
@@ -73,14 +76,16 @@ const FALLBACK_MACHINES: MachineLocation[] = [
     campusName: "REVA University",
   },
   {
-    id: "3.0",
+    id: "SV-003",
     name: "MIMO 3.0",
-    location: "Jain University",
-    details: "Main Block, Ground Floor (Near Entrance)",
-    image: null,
-    colour: false,
-    isAvailable: false,
-    campusName: "Jain University",
+    location: "Central Library",
+    details: "Entrance (Left Side)",
+    image: MACHINE_IMAGES["SV-003"],
+    colour: true,
+    isAvailable: true,
+    latitude: 13.1147477,
+    longitude: 77.635318,
+    campusName: "REVA University",
   },
   {
     id: "4.0",
@@ -437,7 +442,7 @@ export function FindMachine() {
                   </span>
                 </div>
                 <p className="mt-1 text-[13px] leading-relaxed text-ink-2">
-                  <strong className="text-ink font-semibold">Colour printing is ONLY available on MIMO 2.0 (Central Library)</strong>.
+                  <strong className="text-ink font-semibold">Colour printing is ONLY available on MIMO 2.0 and MIMO 3.0 (both at the Central Library)</strong>.
                   Black and white kiosks (such as MIMO 1.0 at CV Raman Block) only support B&W prints.
                 </p>
                 <div className="mt-2.5 flex flex-wrap gap-2 text-[11.5px]">
@@ -645,7 +650,7 @@ export function FindMachine() {
                       {/* Color printing reminder inside path */}
                       {!m.colour && (
                         <div className="mt-2 rounded-[10px] bg-amber-50 dark:bg-amber-950/20 p-2.5 text-[12px] text-amber-900 dark:text-amber-200">
-                          ⚠️ Note: This kiosk only prints in <strong>Black and White</strong>. If your job has colour pages, head to <strong>MIMO 2.0 (Central Library)</strong> instead.
+                          ⚠️ Note: This kiosk only prints in <strong>Black and White</strong>. If your job has colour pages, head to <strong>MIMO 2.0 or MIMO 3.0 (Central Library)</strong> instead.
                         </div>
                       )}
 

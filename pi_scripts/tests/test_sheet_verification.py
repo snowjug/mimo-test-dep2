@@ -59,9 +59,9 @@ class ParseAndClassify(unittest.TestCase):
             self.assertEqual(L.classify_supply(panel), want, panel)
 
     def test_expected_sheets(self):
-        self.assertEqual(L.expected_min_sheets(3, 4, "single"), 12)   # the 29 Sep 10:48 order
-        self.assertEqual(L.expected_min_sheets(3, 2, "double"), 4)    # 2 sheets per copy
-        self.assertEqual(L.expected_min_sheets(0, 0, "single"), 1)
+        self.assertEqual(L.expected_sides(3, 4), 12)   # the 29 Sep 10:48 order
+        self.assertEqual(L.expected_sides(47, 1), 47)  # duplex too: the counter moves once per printed page
+        self.assertEqual(L.expected_sides(0, 0), 1)
 
     def test_colour_queue_detection(self):
         with mock.patch.multiple(L, BW_PRINTER_NAME="Brother_HL_L5210DN_series",
@@ -191,7 +191,7 @@ class PrintFileGate(unittest.TestCase):
              mock.patch.object(L.threading, "Thread", FakeThread):
             result = L.print_file([self.tmp], 4, printer_name="Brother_HL_L2440DW_series", doc_ref=doc)
         self.assertIsNone(result)
-        self.assertEqual(started["args"][-1], {"count_before": 5958, "expected_min": 12})
+        self.assertEqual(started["args"][6:], ({"count_before": 5958, "expected_min": 12}, "single"))
         self.assertTrue(L.sheet_check_lock("Brother_HL_L2440DW_series").locked(), "thread owns the slot")
         L.end_sheet_check("Brother_HL_L2440DW_series")
 
@@ -272,7 +272,7 @@ class WaitForCupsJob(unittest.TestCase):
 
     def test_short_print_is_reported(self):
         _, report = self.run_wait(("short", 3))
-        self.assertIn("stopped after 3 of 12 sheets", report.call_args.args[1])
+        self.assertIn("stopped after 3 of 12 pages", report.call_args.args[1])
 
     def test_unverifiable_job_still_completes_but_is_flagged(self):
         doc, report = self.run_wait(("unknown", None))

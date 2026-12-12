@@ -397,7 +397,7 @@ export function PrintCode() {
                       </span>
                     </div>
                     <p className="mt-1 text-[13px] leading-relaxed text-ink-2">
-                      This is a black &amp; white print, so this code works at both <strong>MIMO 1.0</strong> and <strong>MIMO 2.0</strong>. Use whichever machine is closer to you.
+                      This is a black &amp; white print, so this code works at <strong>MIMO 1.0</strong>, <strong>MIMO 2.0</strong> and <strong>MIMO 3.0</strong>. Use whichever machine is closer to you.
                     </p>
                   </div>
                 </div>
@@ -442,14 +442,14 @@ export function PrintCode() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <p className="text-[14px] font-semibold text-ink">
-                        Collect at MIMO 2.0
+                        Collect at MIMO 2.0 or MIMO 3.0
                       </p>
                       <span className="inline-flex items-center rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-ink-2">
                         Colour
                       </span>
                     </div>
                     <p className="mt-1 text-[13px] leading-relaxed text-ink-2">
-                      Colour printing is available only on <strong>MIMO 2.0</strong>. Please enter your code at the MIMO 2.0 kiosk.
+                      Colour printing is available on <strong>MIMO 2.0</strong> and <strong>MIMO 3.0</strong>, side by side at the Central Library. Enter your code at either one.
                     </p>
                   </div>
                 </div>

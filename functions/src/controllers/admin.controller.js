@@ -826,7 +826,9 @@ const getAdminUsers = async (req, res) => {
     jobsSnap.forEach((doc) => {
       const job = doc.data();
       const uid = job.userId || job.userEmail || "anonymous";
-      const pages = (job.pageCount || 0) * (job.copies || 1);
+      // "Pages printed" means paper that came out: failed, refunded and unpaid jobs do not count.
+      const printed = job.isPrinted === true || ["completed", "printed"].includes(String(job.status || "").toLowerCase());
+      const pages = printed ? (job.pageCount || 0) * (job.printOptions?.copies || job.copies || 1) : 0;
       if (!userStats[uid]) userStats[uid] = { totalSpend: 0, orderCount: 0, pagesPrinted: 0, couponsUsed: new Set(), totalDiscountSaved: 0 };
       userStats[uid].pagesPrinted += pages;
       const jobCoupon = job.couponCode || job.couponUsed;

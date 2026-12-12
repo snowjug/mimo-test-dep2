@@ -31,6 +31,7 @@ interface KioskOption {
 const DEFAULT_KIOSKS: KioskOption[] = [
   { kioskId: 'CV-001', name: 'MIMO 1.0 (CV Raman Block)' },
   { kioskId: 'SV-002', name: 'MIMO 2.0 (Central Library)' },
+  { kioskId: 'SV-003', name: 'MIMO 3.0 (Central Library)' },
 ];
 
 export const ConfigurationPage: React.FC = () => {

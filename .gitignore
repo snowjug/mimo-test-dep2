@@ -37,3 +37,6 @@ coverage/
 .gradle/
 **/.gradle/
 
+brag-output-*/
+.DS_Store
+**/.DS_Store

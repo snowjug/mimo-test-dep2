@@ -20,6 +20,8 @@ const { unprintableFilesForKiosk, unprintableFilesMessage } = require("../servic
 const { sessionStages } = require("../services/printStages.service");
 const { getTransporter } = require("../services/email.service");
 const { loadMachinesMap, loadMachineTemplatesMap, describeDestination } = require("../services/machineRegistry.service");
+// Kiosks with a B&W Brother ("<id>-BW") and a colour Epson ("<id>-COLOR"): MIMO 2.0 and MIMO 3.0.
+const DUAL_PRINTER_KIOSKS = new Set(["SV-002", "SV-003"]);
 
 // Constant-time secret comparison: both sides are hashed to a fixed 32-byte digest first, so a length
 // mismatch (e.g. missing/wrong-length secret) can never throw or short-circuit the comparison early.
@@ -240,7 +242,9 @@ function createKioskRouter(dependencies) {
       let failedDoc = null;
 
       currentSessionDocs.forEach((data) => {
-        if (data.status === "failed" || data.status === "refunded") {
+        // MIMO 1.0 leaves a print it could not confirm as "printing" until the timeout sweep; tell the customer now.
+        if (data.status === "failed" || data.status === "refunded" ||
+            (data.status === "printing" && data.requiresReconciliation === true)) {
           anyFailed = true;
           failedDoc = data;
         }
@@ -802,7 +806,7 @@ function createKioskRouter(dependencies) {
         }
 
         const targetKiosk = kioskId || "SV-002";
-        const targetKey = printerKey || (targetKiosk === "SV-002" ? "SV-002-BW" : targetKiosk);
+        const targetKey = printerKey || (DUAL_PRINTER_KIOSKS.has(targetKiosk) ? `${targetKiosk}-BW` : targetKiosk);
         const targetPrinter = printerName || targetKey;
         const resetStatus = status || "done";
         const now = admin.firestore.FieldValue.serverTimestamp();

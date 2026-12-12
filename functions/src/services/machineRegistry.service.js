@@ -42,7 +42,7 @@ const DEFAULT_MACHINES = {
     description: "Colour + black & white",
     shortLabel: "M3",
     templateId: "mimo-3.0-standard",
-    locationId: null,
+    locationId: "central-library", // stands beside MIMO 2.0
     status: "ACTIVE",
     capabilities: { colour: true, color: true, duplex: true, paperSizes: ["A4"] },
   },

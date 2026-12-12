@@ -5,6 +5,7 @@
  */
 const { admin, db } = require("../config/firebase");
 const A = require("../services/analytics.service");
+const { trackPaper } = require("../services/paperLevel.service");
 const { resolveRefunds, cashfreeRefundFetcher } = require("../services/refundSync.service");
 const R = require("../services/machineRegistry.service");
 const C = require("../services/issueCategories.service");
@@ -537,20 +538,8 @@ const hardwareFor = (hardware, kioskId) =>
     .map(([key, p]) => {
       const type = p.type || (key.toUpperCase().includes("COLOR") ? "color" : "bw");
       const capacity = type === "color" ? num0(p.paperCapacity) || COLOR_PAPER_CAPACITY : BW_PAPER_CAPACITY;
-      let paperLevel = p.paperLevel === undefined ? null : num0(p.paperLevel);
-      // Some Pis already decrement paperLevel themselves on every print (stamping lastPaperDeduction each
-      // time) — that value is already current. Re-subtracting the page-counter delta on top of it double
-      // counts the same consumption and can drive the shown level to 0 while real paper remains. Only apply
-      // the page-counter correction when nothing is already live-decrementing paperLevel for us. A stamp older
-      // than the last refill means that Pi stopped decrementing (the stamp is a leftover from an old Pi
-      // version), so it no longer counts — otherwise the level stays frozen at the refill value forever.
-      const lastDeductionMs = A.toMillis(p.lastPaperDeduction);
-      const refilledMs = A.toMillis(p.paperRefilledAt);
-      const deductionIsStale = Number.isFinite(lastDeductionMs) && Number.isFinite(refilledMs) && lastDeductionMs < refilledMs;
-      const selfReporting = p.lastPaperDeduction !== undefined && p.lastPaperDeduction !== null && !deductionIsStale;
-      // B&W: the Pi reports the printer's own page counter, so paper left = level at refill − sheets printed since.
-      const tracked = !selfReporting && paperLevel !== null && Number.isFinite(p.pageCount) && Number.isFinite(p.paperRefillPageCount);
-      if (tracked) paperLevel -= Math.max(0, p.pageCount - p.paperRefillPageCount);
+      const { level, tracked, selfReporting } = trackPaper(p);
+      let paperLevel = p.paperLevel === undefined ? null : num0(level);
       if (paperLevel !== null) paperLevel = Math.max(0, Math.min(capacity, paperLevel));
       return {
         key,

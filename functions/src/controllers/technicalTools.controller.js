@@ -334,7 +334,7 @@ const postMaintenanceTicket = async (req, res) => {
     const ticketSeq = (countSnap.data().count || 0) + 1001;
     const ticketNumber = `TICK-${ticketSeq}`;
 
-    const kioskName = kioskId === "CV-001" ? "MIMO 1.0 (CV Raman Block)" : kioskId === "SV-002" ? "MIMO 2.0 (Central Library)" : kioskId === "SV-003" ? "MIMO 3.0" : `Kiosk ${kioskId}`;
+    const kioskName = kioskId === "CV-001" ? "MIMO 1.0 (CV Raman Block)" : kioskId === "SV-002" ? "MIMO 2.0 (Central Library)" : kioskId === "SV-003" ? "MIMO 3.0 (Central Library)" : `Kiosk ${kioskId}`;
 
     const newTicket = {
       ticketNumber,
@@ -481,6 +481,7 @@ const getLocationProfitability = async (req, res) => {
     const kioskAgg = {
       "CV-001": { jobs: 0, pages: 0, revenue: 0, bwPages: 0, colorPages: 0, duplexCount: 0 },
       "SV-002": { jobs: 0, pages: 0, revenue: 0, bwPages: 0, colorPages: 0, duplexCount: 0 },
+      "SV-003": { jobs: 0, pages: 0, revenue: 0, bwPages: 0, colorPages: 0, duplexCount: 0 },
     };
 
     snap.docs.forEach((doc) => {
@@ -520,6 +521,15 @@ const getLocationProfitability = async (req, res) => {
         kioskName: "MIMO 2.0",
         type: "Dual-Engine (Color + B&W)",
         ...kioskAgg["SV-002"],
+      },
+      {
+        locationId: "central-library",
+        locationName: "Central Library",
+        campus: "REVA University",
+        kioskId: "SV-003",
+        kioskName: "MIMO 3.0",
+        type: "Dual-Engine (Color + B&W)",
+        ...kioskAgg["SV-003"],
       },
     ].map((loc) => {
       const gross = loc.revenue;
@@ -844,6 +854,15 @@ const getMachineProfitability = async (req, res) => {
         name: "MIMO 2.0",
         location: "Central Library",
         capex: KIOSK_CAPEX["SV-002"],
+        jobs: 0,
+        pages: 0,
+        grossRevenue: 0,
+      },
+      "SV-003": {
+        serialNumber: "SV-003",
+        name: "MIMO 3.0",
+        location: "Central Library",
+        capex: KIOSK_CAPEX["SV-003"] || KIOSK_CAPEX.default,
         jobs: 0,
         pages: 0,
         grossRevenue: 0,

@@ -1,0 +1,283 @@
+--- a/firebase_listener.py
++++ b/firebase_listener.py
+@@ -1390,6 +1390,36 @@
+         return subprocess.run(["lpstat", "-p", printer_name], capture_output=True, text=True, timeout=LPSTAT_TIMEOUT_SEC)
+ 
+ 
++def classify_paper(text):
++    """True when a printer panel message or failure reason says the tray is empty."""
++    import re
++    return bool(re.search(r"no paper|load paper|out of paper|tray ?1? empty|paper (is )?(empty|out)|media[- ]*empty",
++                          (text or "").lower()))
++
++
++def cups_paper_empty(printer_name):
++    """The queue's live printer-state-reasons. Any problem asking means "not known", never a failure."""
++    try:
++        res = subprocess.run(["ipptool", "-tv", f"ipp://localhost/printers/{printer_name}",
++                              "get-printer-attributes.test"], capture_output=True, text=True, timeout=5)
++        return any("printer-state-reasons" in line and ("media-empty" in line or "media-needed" in line)
++                   for line in str(res.stdout).splitlines())
++    except Exception:
++        return False
++
++
++def mark_paper_out(printer_name, paper_out=True):
++    """Record the empty tray in hardware/printers; the backend emails the team when it turns true."""
++    hw_id = HARDWARE_PRINTER_ID.get(KIOSK_ID)
++    if not hw_id or db is None:
++        return
++    try:
++        db.collection("hardware").document("printers").set(
++            {hw_id: {"kioskId": KIOSK_ID, "paperOut": paper_out}}, merge=True)
++    except Exception as e:
++        print(f"⚠️ [PAPER] Could not record the paper state: {e}")
++
++
+ def is_printer_online(printer_name):
+     """Check if the CUPS printer queue is enabled, accepting jobs, physically connected via USB/network, and free of hardware errors (out-of-paper, jam, door-open)."""
+     usb_id = PRINTER_USB_IDS.get(printer_name)
+@@ -1472,7 +1502,8 @@
+ HARDWARE_PRINTER_ID = {"CV-001": "CV-001", "SV-002": "SV-002-BW"}
+ # Kill switch: set SHEET_CHECK=false in the service environment to go back to "completed when CUPS finishes".
+ SHEET_CHECK_ENABLED = os.environ.get("SHEET_CHECK", "true").lower() == "true"
+-SHEET_SLOT_WAIT_SEC = 120
++SHEET_SLOT_WAIT_SEC = 420   # the previous job is checked to its last page; two jobs' pages must not mix
++paper_flag_before = {}      # CUPS empty-tray flag per queue, read just before the job is sent
+ 
+ 
+ def _pjl_reply_complete(reply):
+@@ -1650,6 +1681,51 @@
+         return None
+     printer_supply_state[printer_name] = classify_supply(info.get("display"))
+     return info
++
++
++STOPPED_STALL_SEC = 30      # panel shows a stop (empty tray, jam, cover) and the counter stands still
++PARTIAL_STALL_SEC = 25
++NOTHING_STALL_SEC = 90
++MIN_VERIFY_WAIT_SEC = 120
++BUSY_EXTRA_WAIT_SEC = 300   # extra patience while the printer still says it is working
++PAPER_EMPTY_GRACE_SEC = 20
++PAPER_PROBE_INTERVAL_SEC = 5
++
++
++def printer_is_busy(display):
++    import re
++    return bool(re.match(r"\s*(printing|please wait|warming|cooling|processing|receiving)", (display or "").lower()))
++
++
++def printer_has_stopped(display):
++    """The panel says nothing more will come out until someone acts."""
++    import re
++    return classify_paper(display) or classify_supply(display) == "empty" \
++        or bool(re.search(r"\bjam\b|cover (is )?open|door open", (display or "").lower()))
++
++
++def sheets_for(sides, page_count, double_sided):
++    """Physical sheets behind `sides` printed pages. The printer counts pages; a duplex sheet carries two."""
++    sides = max(0, int(sides or 0))
++    if double_sided != "double":
++        return sides
++    pages = max(1, int(page_count or 1))
++    full_copies, rest = divmod(sides, pages)
++    return full_copies * ((pages + 1) // 2) + (rest + 1) // 2
++
++
++def record_duplex_saving(printer_name, sides, sheets):
++    """Paper left is worked out from the printer's page counter, so tell the backend how many of those pages
++    shared a sheet."""
++    saved = max(0, int(sides or 0) - int(sheets or 0))
++    hw_id = HARDWARE_PRINTER_ID.get(KIOSK_ID)
++    if not saved or not hw_id or db is None or is_color_queue(printer_name):
++        return
++    try:
++        db.collection("hardware").document("printers").set(
++            {hw_id: {"duplexSheetsSaved": firestore.Increment(saved)}}, merge=True)
++    except Exception as e:
++        print(f"⚠️ [PAPER] Could not record duplex sheets: {e}")
+ 
+ 
+ def expected_min_sheets(page_count, copies, double_sided):
+@@ -1666,10 +1742,11 @@
+     """
+     if count_before is None:
+         return "unknown", None
+-    max_wait = max_wait or (45 + expected_min * 6)
++    max_wait = max_wait or max(MIN_VERIFY_WAIT_SEC, 45 + expected_min * 6)
++    busy = False
+     start = clock.time()
+     last, last_change, last_reported = None, start, 0
+-    while clock.time() - start < max_wait:
++    while clock.time() - start < max_wait + (BUSY_EXTRA_WAIT_SEC if busy else 0):
+         info = read_printer_status(printer_name)
+         if info:
+             count = info["pagecount"]
+@@ -1687,8 +1764,16 @@
+                             print(f"⚠️ [PROGRESS] Failed to stream sheet progress: {e}")
+             if count - count_before >= expected_min:
+                 return "ok", count - count_before
++            display = info.get("display")
++            busy = printer_is_busy(display)
++            if busy:
++                last_change = clock.time()
+             stalled = clock.time() - last_change
+-            if (count > count_before and stalled >= 25) or (count == count_before and stalled >= 60):
++            if printer_has_stopped(display):
++                limit = STOPPED_STALL_SEC
++            else:
++                limit = PARTIAL_STALL_SEC if count > count_before else NOTHING_STALL_SEC
++            if stalled >= limit:
+                 break
+         clock.sleep(0.25)
+     if last is None:
+@@ -1741,6 +1826,7 @@
+             "panelMessage": info.get("display"),
+             "pageCount": info.get("pagecount"),
+             "supplyState": supply,
++            "paperOut": classify_paper(info.get("display")),
+             # The backend emails when tonerLevel drops to <= 20. PJL gives no percentage on these models, so the
+             # panel's own warning is mapped: ok -> 100, "Toner Low" -> 20, "Replace Toner/Drum" -> 0.
+             "tonerLevel": {"ok": 100, "low": 20, "empty": 0}[supply],
+@@ -1773,7 +1859,7 @@
+         print(f"⚠️ [AUTO-CLEARANCE] Error during queue healing: {e}")
+ 
+ def wait_for_cups_job(job_id, doc_ref, timeout=1800, printer_name=BW_PRINTER_NAME, page_count=1, copies=1,
+-                      sheet_check=None):
++                      sheet_check=None, double_sided="single"):
+     """
+     Background thread: polls CUPS until 'job_id' disappears from the
+     not-completed queue, then updates Firestore to completed.
+@@ -1800,6 +1886,9 @@
+                 journal.transition(doc_ref.id, PrintJournalState.PRINTING)
+         except Exception as je:
+             print(f"⚠️ [JOURNAL] Failed to transition to PRINTING: {je}")
++    # An empty-tray flag left over from an earlier job must not cancel this one.
++    stale_empty = paper_flag_before.get(printer_name, False)
++    empty_since, next_probe, alert_reason = None, 0.0, None
+     try:
+         while time.time() - start < timeout:
+             # Check if the Firestore document status has changed to "failed" (timed out / cancelled / refunded)
+@@ -1816,17 +1905,30 @@
+ 
+             try:
+                 # Check for hardware error alerts (out-of-paper, paper jam, door open) while job is queued
+-                chk_ok, chk_reason = is_printer_online(printer_name)
++                chk_ok, chk_reason = (True, "Online") if alert_reason else is_printer_online(printer_name)
++                if chk_ok and not alert_reason and not stale_empty and time.time() >= next_probe:
++                    next_probe = time.time() + PAPER_PROBE_INTERVAL_SEC
++                    if not cups_paper_empty(printer_name):
++                        empty_since = None
++                    else:
++                        empty_since = empty_since or time.time()
++                        if time.time() - empty_since >= PAPER_EMPTY_GRACE_SEC:
++                            chk_ok, chk_reason = False, f"Printer {printer_name} is out of paper. Please add paper to the tray."
+                 if not chk_ok and "printing" not in chk_reason.lower():
+                     print(f"❌ [SYNC] Printer hardware alert during printing: {chk_reason}. Aborting CUPS job {job_id}...")
+                     auto_heal_cups_queue(printer_name, job_id)
+-                    if doc_ref and journal:
+-                        try:
+-                            journal.transition(doc_ref.id, PrintJournalState.CONFIRMED_FAILURE, failure_reason=chk_reason)
+-                        except Exception:
+-                            pass
+-                    report_print_failure(doc_ref, chk_reason)
+-                    return
++                    if classify_paper(chk_reason):
++                        mark_paper_out(printer_name)
++                    if not sheet_check:
++                        if doc_ref and journal:
++                            try:
++                                journal.transition(doc_ref.id, PrintJournalState.CONFIRMED_FAILURE, failure_reason=chk_reason)
++                            except Exception:
++                                pass
++                        report_print_failure(doc_ref, chk_reason)
++                        return
++                    # Pages may already be out: the printer's counter decides, below.
++                    alert_reason = chk_reason
+ 
+                 res = subprocess.run(["lpstat", "-W", "not-completed"], capture_output=True, text=True, timeout=10)
+                 if job_id not in res.stdout:
+@@ -1882,15 +1984,26 @@
+                             else:
+                                 verdict, printed = verify_sheets_printed(printer_name, count_before, expected, doc_ref=doc_ref)
+                             print(f"🔢 [SHEETS] {job_id}: {verdict} — page counter moved {printed} (needs at least {expected}).")
++                            if verdict == "unknown" and alert_reason:
++                                if doc_ref and journal:
++                                    try:
++                                        journal.transition(doc_ref.id, PrintJournalState.CONFIRMED_FAILURE, failure_reason=alert_reason)
++                                    except Exception:
++                                        pass
++                                report_print_failure(doc_ref, alert_reason)
++                                return
+                             if verdict in ("none", "short"):
+                                 info = read_printer_status(printer_name)
+                                 panel = (info or {}).get("display") or "no message"
+-                                if info and classify_supply(panel) == "empty":
++                                out_sides = max(0, printed or 0)
++                                safe_update(doc_ref, {"printedPages": out_sides, "expectedPages": expected})
++                                record_duplex_saving(printer_name, out_sides, sheets_for(out_sides, page_count, double_sided))
++                                if info:
+                                     publish_printer_health(printer_name, info)
+                                 if verdict == "none":
+                                     reason = f"The printer did not print any page (printer shows: {panel})"
+                                 else:
+-                                    reason = f"The printer stopped after {printed} of {expected} sheets (printer shows: {panel})"
++                                    reason = f"The printer stopped after {printed} of {expected} pages (printer shows: {panel})"
+                                 print(f"❌ [SHEETS] {reason}. Reporting failure for auto-refund.")
+                                 if doc_ref and journal:
+                                     try:
+@@ -1958,7 +2071,7 @@
+                                     "verificationMethod": "pjl_hardware_counter"
+                                 }
+                                 print(f"✅ [SYNC] CUPS job {job_id} engine impressions verified via PJL PAGECOUNT ({printed} sheets). Marking Firestore completed.")
+-                                paper_sheets = sheet_check.get("progress_total") or total_sheets
++                                paper_sheets = sheets_for(total_sheets, page_count, double_sided)
+                                 sync_ok = False
+                                 if doc_ref:
+                                     try:
+@@ -1981,6 +2094,10 @@
+                                             print(f"⚠️ [JOURNAL] Failed to transition to FIRESTORE_SYNCED: {je}")
+                                 else:
+                                     print(f"⚠️ [SYNC] Firestore sync unconfirmed for {doc_ref.id if doc_ref else 'unknown'}; leaving in POST_STATUS_CHECKED for recovery retry.")
++                                record_duplex_saving(printer_name, total_sheets, paper_sheets)
++                                info = read_printer_status(printer_name)
++                                if info:
++                                    publish_printer_health(printer_name, info)
+                                 return
+                             else:
+                                 print(f"❌ [SHEETS] Verification returned unexpected verdict '{verdict}'. Failing safely.")
+@@ -2107,6 +2224,8 @@
+             except Exception as cancel_err:
+                 print(f"⚠️ Failed to cancel queued CUPS jobs: {cancel_err}")
+ 
++            if classify_paper(online_reason):
++                mark_paper_out(printer_name)
+             if doc_ref:
+                 report_print_failure(doc_ref, online_reason)
+             return False
+@@ -2169,6 +2288,7 @@
+             cmd.extend(["-o", "sides=one-sided", "-o", "Duplex=None"])
+ 
+         cmd.extend(file_paths)
++        paper_flag_before[printer_name] = cups_paper_empty(printer_name)
+ 
+         # ── Final pre-lp gate: every file handed to CUPS must be a strictly valid PDF with >= 1 page ──
+         # No failure is reported here; the caller (process_job) reports it once when this returns False.
+@@ -2189,7 +2309,7 @@
+                 if hw_err:
+                     panel = pjl_info.get("display")
+                     print(f"❌ [HARDWARE] {printer_name} shows '{panel}' (error: {hw_type}). Not printing.")
+-                    if hw_type == "supply_empty":
++                    if hw_type in ("supply_empty", "paper_empty"):
+                         publish_printer_health(printer_name, pjl_info)
+                     end_sheet_check(printer_name)
+                     held_sheet_slot = False
+@@ -2278,7 +2398,7 @@
+                                "expected_min": expected_sides,
+                                "progress_total": expected_min_sheets(page_count, copies, double_sided)}
+             t = threading.Thread(target=wait_for_cups_job,
+-                                 args=(job_id, doc_ref, cups_timeout, printer_name, page_count, copies, sheet_check),
++                                 args=(job_id, doc_ref, cups_timeout, printer_name, page_count, copies, sheet_check, double_sided),
+                                  daemon=True)
+             held_sheet_slot = False  # the tracking thread now owns (and releases) the slot
+             t.start()

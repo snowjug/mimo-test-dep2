@@ -9,6 +9,21 @@ contains machine credentials. Changes to it are kept here as patches against the
 |---|---|---|
 | `progress-sync.patch` | `29902ee88e86e8c81ccc5a110cd0f513` | Kiosk progress follows the printer's page counter: writes `totalSheets` and `sheetsCompleted` (capped at N-1) as sheets are counted, `completed` only after the last one plus `SHEET_EXIT_CLEARANCE_SEC`; duplex never completes early whether the counter counts sheets or sides. |
 
+## `print-confirm.patch` (2026-12-09)
+
+The printer's page counter and panel decide completion and refunds; empty tray is published for the email alert;
+double-sided jobs count sheets correctly. Made against the file running on 2026-12-09 (md5
+`0032e449bf603f90ca24d26bf28bce3d`, CRLF line endings), after converting it to LF. `progress-sync.patch` is
+**not** in that file.
+
+```bash
+tr -d '\r' < firebase_listener.py > listener_lf.py
+patch listener_lf.py print-confirm.patch
+LISTENER_UNDER_TEST=$PWD/listener_lf.py python -B -m pytest pi_scripts/tests/test_print_confirmation.py
+```
+
+## Older progress tests
+
 Tests (run against the real file, which stays off GitHub):
 
 ```bash

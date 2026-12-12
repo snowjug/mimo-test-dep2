@@ -8,6 +8,7 @@ const { getTransporter } = require("../services/email.service");
 const { sendWhatsAppButtons } = require("../services/whatsapp.service");
 const { claimRefund, refundIdFor } = require("../services/refund.service");
 const { loadMachinesMap } = require("../services/machineRegistry.service");
+const { trackPaper } = require("../services/paperLevel.service");
 
 // ================= AUTO REFUND LISTENER =================
 exports.autoRefundJob = onDocumentUpdated("print_jobs/{jobId}", async (event) => {
@@ -167,11 +168,14 @@ exports.sendFailureNotification = onDocumentUpdated(
       const beforeData = event.data.before?.data() || {};
       const afterData = event.data.after?.data() || {};
 
-      // Trigger only on transition to "failed" (prevents duplicate alerts)
-      if (
-        beforeData.status === "failed" ||
-        afterData.status !== "failed"
-      ) {
+      // Trigger once per problem (prevents duplicate alerts). A failure refunded on the spot is saved straight as
+      // "refunded", and a print MIMO 1.0 cannot confirm stays "printing" with requiresReconciliation.
+      const wasOver = ["failed", "refunded"].includes(beforeData.status);
+      const failed = !wasOver && (afterData.status === "failed" ||
+        (afterData.status === "refunded" && afterData.autoRefundAttempted === true));
+      const unconfirmed = afterData.status === "printing" &&
+        afterData.requiresReconciliation === true && beforeData.requiresReconciliation !== true;
+      if (!failed && !unconfirmed) {
         return;
       }
 
@@ -193,8 +197,11 @@ exports.sendFailureNotification = onDocumentUpdated(
           `MIMO Kiosk Failure Alert\n\n` +
           `Kiosk: ${kioskId}\n` +
           `Job ID: ${jobId}\n` +
-          `Problem: ${reason}\n\n` +
-          `Please check the kiosk immediately.`,
+          `Problem: ${reason}\n` +
+          (afterData.expectedPages ? `Pages printed: ${afterData.printedPages || 0} of ${afterData.expectedPages}\n` : "") +
+          (afterData.status === "refunded" ? "Refund: done\n" : "") +
+          (unconfirmed ? "The printer could not confirm this print. Please check the tray.\n" : "") +
+          `\nPlease check the kiosk immediately.`,
       });
 
       console.log(
@@ -269,18 +276,22 @@ exports.printerHardwareNotification = onDocumentUpdated(
         const transporter = getTransporter();
 
         // ── 1. LOW & OUT OF PAPER ALERTS ──
-        const paperLevel = Number(printer.paperLevel);
-        const prevPaperLevel = Number(beforePrinter.paperLevel);
+        // The printer itself saying the tray is empty (Pi sets paperOut) wins over the counted level.
+        const reportsEmpty = printer.paperOut === true;
+        const newlyEmpty = reportsEmpty && beforePrinter.paperOut !== true;
+        const paperLevel = reportsEmpty ? 0 : (trackPaper(printer).level ?? NaN);
+        const prevPaperLevel = trackPaper(beforePrinter).level ?? NaN;
 
         if (Number.isFinite(paperLevel)) {
           const paperCapacity = isColor ? 100 : 250;
           const paperThreshold = isColor ? 70 : 50;
           const isOutOfPaper = paperLevel <= 0;
 
-          const paperCrossed =
-            (paperLevel <= paperThreshold &&
-              (prevPaperLevel > paperThreshold || !Number.isFinite(prevPaperLevel))) ||
-            (isOutOfPaper && prevPaperLevel > 0);
+          const paperCrossed = reportsEmpty
+            ? newlyEmpty
+            : (paperLevel <= paperThreshold &&
+                (prevPaperLevel > paperThreshold || !Number.isFinite(prevPaperLevel))) ||
+              (isOutOfPaper && prevPaperLevel > 0);
 
           if (paperCrossed) {
             try {

@@ -8,6 +8,8 @@ const { admin, db } = require("../config/firebase");
 const A = require("../services/analytics.service");
 const R = require("../services/machineRegistry.service");
 const { isLiveEmailEnvironment, getTransporter } = require("../services/email.service");
+// Kiosks with a B&W Brother ("<id>-BW") and a colour Epson ("<id>-COLOR"): MIMO 2.0 and MIMO 3.0.
+const DUAL_PRINTER_KIOSKS = new Set(["SV-002", "SV-003"]);
 
 const IN_FLIGHT = ["pending", "waiting_idle", "rebooting", "cleaning", "resetting_toner", "resetting_drum"];
 // A command that has not finished in this long is treated as stuck, so the admin may send a new one.
@@ -179,6 +181,8 @@ const postAdminRefillPaper = async (req, res) => {
         paperLevel: capacity,
         paperCapacity: capacity,
         paperRefillPageCount: pageCount,
+        paperRefillDuplexSheetsSaved: Number(printer.duplexSheetsSaved) || 0,
+        paperOut: false,
         paperRefilledAt: admin.firestore.FieldValue.serverTimestamp(),
       },
     }, { merge: true });
@@ -306,7 +310,7 @@ const executeBwSupplyReset = async (kind, req, res) => {
         const p = hardware[k];
         return p && p.type !== "color" && !k.toUpperCase().includes("COLOR");
       });
-      printerKey = bwKey || (kioskId === "SV-002" ? "SV-002-BW" : kioskId);
+      printerKey = bwKey || (DUAL_PRINTER_KIOSKS.has(kioskId) ? `${kioskId}-BW` : kioskId);
     }
 
     const existing = hardware[printerKey] || {};

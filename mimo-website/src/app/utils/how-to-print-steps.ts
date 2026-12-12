@@ -23,8 +23,8 @@ export const GUIDE_STEPS: GuideStep[] = [
   {
     id: "options",
     title: "Choose a machine and options",
-    body: "Pick MIMO 1.0 or MIMO 2.0, then set the number of copies, sides and pages.",
-    tip: "Colour printing is available on MIMO 2.0 only.",
+    body: "Pick MIMO 1.0, MIMO 2.0 or MIMO 3.0, then set the number of copies, sides and pages.",
+    tip: "Colour printing is available on MIMO 2.0 and MIMO 3.0 (both at the Central Library).",
     icon: SlidersHorizontal,
   },
   {
@@ -38,7 +38,7 @@ export const GUIDE_STEPS: GuideStep[] = [
     id: "collect",
     title: "Enter your code at the machine",
     body: "Type your 4-digit code on the machine's keypad and collect your pages from the tray.",
-    tip: "Black & white codes work on both MIMO 1.0 and MIMO 2.0. Colour codes work on MIMO 2.0.",
+    tip: "Black & white codes work on MIMO 1.0, 2.0 and 3.0. Colour codes work on MIMO 2.0 and MIMO 3.0.",
     icon: KeyRound,
   },
 ];

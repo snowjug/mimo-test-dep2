@@ -15,7 +15,8 @@ test.describe("My Machines (admin): name and location per machine", () => {
     assert.deepStrictEqual(Object.keys(byId).sort(), ["CV-001", "SV-002", "SV-003"]);
     assert.strictEqual(byId["SV-002"].locationName, "Central Library");
     assert.strictEqual(byId["SV-003"].name, "MIMO 3.0");
-    assert.strictEqual(byId["SV-003"].locationName, "");
+    // MIMO 3.0 stands beside MIMO 2.0 at the Central Library.
+    assert.strictEqual(byId["SV-003"].locationName, "Central Library");
   });
 
   test("setting 3.0's name and place is what the registry (website) then reads, other machines untouched", async () => {
