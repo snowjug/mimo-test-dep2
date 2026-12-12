@@ -2206,17 +2206,17 @@
   box-shadow: 0 calc(var(--u) * 18) calc(var(--u) * 30) calc(var(--u) * -16) rgba(90, 55, 20, 0.45);
 }
 .ok-slit .ok-pp-img { height: calc(var(--u) * 80); }
-/* Smooth paper: glide at a steady pace between progress updates (no ease-in/ease-out stutter at each update),
-   and let the finished sheet sink away softly. */
+/* Sheets are placed every frame from the printer's timeline (sheetTimeline.ts), so no CSS transitions here:
+   one sheet comes out of the slit, drops, and lands on the pile of sheets already printed. */
 .ok-slit .ok-pp-sheet {
-  transition: transform 0.8s cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition: none;
+  will-change: transform;
   backface-visibility: hidden;
 }
-.ok-slit .ok-pp-sheet--out {
-  transition: none;
-  animation: ok-slit-sheet-out 1.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+.ok-slit .ok-pp-sheet--pile {
+  box-shadow: 0 calc(var(--u) * 2) calc(var(--u) * 4) rgba(90, 55, 20, 0.18);
 }
-@keyframes ok-slit-sheet-out {
-  from { transform: translate3d(0, 0, 0); opacity: 1; }
-  to { transform: translate3d(0, 18%, 0); opacity: 0; }
+.ok-slit .ok-pp-sheet--pile:last-child,
+.ok-slit .ok-pp-sheet--moving {
+  box-shadow: 0 calc(var(--u) * 18) calc(var(--u) * 30) calc(var(--u) * -16) rgba(90, 55, 20, 0.45);
 }

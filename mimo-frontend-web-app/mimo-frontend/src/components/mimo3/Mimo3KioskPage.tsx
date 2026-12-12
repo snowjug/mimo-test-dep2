@@ -25,6 +25,10 @@ interface JobData {
   pages: number;
   copies: number;
   mode: string;
+  /** Exact physical sheets per printer: colour comes out of the left of the slit, B&W out of the right. */
+  colourSheets: number;
+  bwSheets: number;
+  bwDoubleSided: boolean;
 }
 
 interface Mimo3KioskPageProps {
@@ -285,12 +289,31 @@ export const Mimo3KioskPage: React.FC<Mimo3KioskPageProps> = ({ kioskId = 'SV-00
           ? data.documents[0]
           : { file: data.fileName || 'Document', pages: data.pageCount || 1, copies: 1 };
 
+      // Every part of the order counts (an order can have colour and B&W parts). `sheets` is the exact number of
+      // physical sheets from the backend; older backends only send pages and copies.
+      const allDocs: any[] = Array.isArray(data.documents) && data.documents.length ? data.documents : [doc];
+      let colourSheets = 0;
+      let bwSheets = 0;
+      let bwDoubleSided = false;
+      for (const d of allDocs) {
+        const isColourDoc = /colou?r/i.test(String(d.colorMode || data.colorMode || '')) && !/black|b&w|bw|mono/i.test(String(d.colorMode || ''));
+        const sheets = Math.max(1, Number(d.sheets) || (Number(d.pages || d.pageCount) || 1) * (Number(d.copies) || 1));
+        if (isColourDoc) colourSheets += sheets;
+        else {
+          bwSheets += sheets;
+          if (d.doubleSided) bwDoubleSided = true;
+        }
+      }
+
       setJobData({
         userName: data.userName || data.name || 'Customer',
         fileName: doc.file || doc.fileName || 'Document',
         pages: doc.pages || doc.pageCount || 1,
         copies: doc.copies || 1,
-        mode: doc.colorMode || data.colorMode || 'Black & White',
+        mode: colourSheets > 0 ? 'color' : doc.colorMode || data.colorMode || 'Black & White',
+        colourSheets,
+        bwSheets,
+        bwDoubleSided,
       });
 
       setPrintStatus('printing');
@@ -463,6 +486,9 @@ export const Mimo3KioskPage: React.FC<Mimo3KioskPageProps> = ({ kioskId = 'SV-00
         customerName={jobData?.userName}
         printCode={code}
         colorMode={jobData?.mode?.toLowerCase().match(/color|colour/) ? 'color' : 'bw'}
+        colourSheets={jobData?.colourSheets ?? 0}
+        bwSheets={jobData?.bwSheets ?? 0}
+        bwDoubleSided={jobData?.bwDoubleSided ?? false}
         kioskId={activeKioskId}
         christmas={kioskTheme === 'christmas'}
         onComplete={() => {

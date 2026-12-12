@@ -1,4 +1,5 @@
 const { db } = require("../config/firebase");
+const { physicalSheets } = require("../services/sheetCount.service");
 const { isColorJob, unprintableFilesForKiosk, unprintableFilesMessage } = require("../services/printJob.service");
 const { loadMachinesMap, loadMachineTemplatesMap, describeDestination } = require("../services/machineRegistry.service");
 
@@ -164,11 +165,15 @@ const postGetDocumentsByCode = async (req, res) => {
         pages: data.pageCount || 1,
         copies: data.printOptions?.copies || 1,
         colorMode: data.colorMode || data.printOptions?.colorMode || (isColorJob(data) ? "color" : "bw"),
+        // Exact sheets that come out of the printer (MIMO 3.0 animates one sheet per real sheet).
+        sheets: physicalSheets(data),
+        doubleSided: data.duplex === true || data.printOptions?.doubleSided === "double",
         jobId: doc.id,
       };
     });
+    const totalSheets = documents.reduce((n, d) => n + d.sheets, 0);
 
-    res.json({ userName, name: userName, documents, printCode, colorMode: isColor ? "color" : "bw" });
+    res.json({ userName, name: userName, documents, totalSheets, printCode, colorMode: isColor ? "color" : "bw" });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Failed to fetch documents" });
