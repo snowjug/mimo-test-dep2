@@ -2085,3 +2085,158 @@
 /* Done page: the name never gets cut. */
 .ok-done-copy { width: calc(var(--u) * 1100); }
 .ok-done-copy .ok-hello { max-width: none; white-space: nowrap; overflow: visible; }
+
+/* ============================ WALNUT SLIT (2026-12-12) ============================
+   Mirrors the real MIMO 3.0 front: one wide slit framed in walnut on all four sides, warm white light inside.
+   Colour prints leave from the left half, black & white from the right half. Transforms and opacity only animate. */
+.ok-slit {
+  --walnut-hi: #8A5A35;
+  --walnut: #5E3A1E;
+  --walnut-lo: #3E2412;
+  --warm: 255, 236, 205;
+  position: absolute;
+  z-index: 3;
+  left: calc(var(--u) * 800);
+  top: calc(var(--u) * 210);
+  width: calc(var(--u) * 620);
+  height: calc(var(--u) * 640);
+}
+.ok-slit-labels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: calc(var(--u) * 40);
+  margin-bottom: calc(var(--u) * 18);
+}
+.ok-slit-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--u) * 12);
+  font-family: var(--f-display);
+  font-size: calc(var(--u) * 22);
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink);
+  opacity: 0.34;
+  transition: opacity 0.6s ease;
+}
+.ok-slit-label i {
+  width: calc(var(--u) * 12);
+  height: calc(var(--u) * 12);
+  border-radius: 50%;
+  background: #C9BBA7;
+}
+.is-colour .ok-slit-label--colour,
+.is-bw .ok-slit-label--bw { opacity: 1; }
+.is-colour .ok-slit-label--colour i,
+.is-bw .ok-slit-label--bw i {
+  background: #FFD9A0;
+  box-shadow: 0 0 0 calc(var(--u) * 3) rgba(var(--warm), 0.55), 0 0 calc(var(--u) * 18) rgba(255, 196, 120, 0.9);
+}
+
+/* Walnut bezel: warm wood with a fine grain, a lit top edge and a deeper bottom edge. */
+.ok-slit-frame {
+  position: relative;
+  z-index: 2;
+  height: calc(var(--u) * 116);
+  padding: calc(var(--u) * 32) calc(var(--u) * 36);
+  border-radius: calc(var(--u) * 36);
+  background:
+    radial-gradient(ellipse 38% 28% at 22% 30%, rgba(255, 210, 160, 0.10), transparent 70%),
+    radial-gradient(ellipse 30% 22% at 78% 72%, rgba(30, 12, 2, 0.22), transparent 70%),
+    repeating-linear-gradient(178deg, rgba(255, 214, 170, 0.07) 0 calc(var(--u) * 1.5), transparent calc(var(--u) * 1.5) calc(var(--u) * 6.5)),
+    repeating-linear-gradient(181.5deg, rgba(26, 10, 2, 0.16) 0 calc(var(--u) * 1), transparent calc(var(--u) * 1) calc(var(--u) * 9)),
+    repeating-linear-gradient(176deg, rgba(255, 200, 150, 0.05) 0 calc(var(--u) * 3), transparent calc(var(--u) * 3) calc(var(--u) * 17)),
+    linear-gradient(180deg, var(--walnut-hi) 0%, var(--walnut) 46%, var(--walnut-lo) 100%);
+  box-shadow:
+    inset 0 calc(var(--u) * 2) 0 rgba(255, 214, 170, 0.28),
+    inset 0 calc(var(--u) * -3) 0 rgba(20, 8, 0, 0.35),
+    0 calc(var(--u) * 26) calc(var(--u) * 44) calc(var(--u) * -18) rgba(62, 36, 18, 0.55),
+    0 calc(var(--u) * 6) calc(var(--u) * 12) calc(var(--u) * -4) rgba(62, 36, 18, 0.35);
+}
+/* The opening: recessed under the top lip, filled with warm white light. */
+.ok-slit-opening {
+  position: relative;
+  height: 100%;
+  border-radius: calc(var(--u) * 14);
+  overflow: hidden;
+  background: linear-gradient(180deg, #FFF0D6 0%, #FFF8EC 55%, #FFE9C6 100%);
+  box-shadow:
+    inset 0 calc(var(--u) * 12) calc(var(--u) * 14) calc(var(--u) * -8) rgba(46, 24, 8, 0.75),
+    inset 0 calc(var(--u) * -6) calc(var(--u) * 10) calc(var(--u) * -6) rgba(46, 24, 8, 0.45),
+    0 0 0 calc(var(--u) * 3) rgba(28, 12, 2, 0.55),
+    0 0 calc(var(--u) * 26) rgba(var(--warm), 0.55);
+}
+/* Warm light leaking past the lower lip of the bezel. */
+.ok-slit-frame::after {
+  content: "";
+  position: absolute;
+  left: 6%;
+  width: 40%;
+  bottom: calc(var(--u) * -34);
+  height: calc(var(--u) * 60);
+  background: radial-gradient(ellipse 50% 50% at 50% 0%, rgba(var(--warm), 0.9), rgba(var(--warm), 0) 70%);
+  pointer-events: none;
+}
+.is-bw .ok-slit-frame::after { left: 54%; }
+.ok-slit-glow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  background: radial-gradient(ellipse 60% 120% at 50% 60%, #FFFFFF 0%, rgba(255, 250, 238, 0.85) 45%, rgba(255, 240, 214, 0) 100%);
+  opacity: 0.35;
+  transition: opacity 0.6s ease;
+}
+.ok-slit-glow--colour { left: 0; }
+.ok-slit-glow--bw { right: 0; }
+.is-colour .ok-slit-glow--colour,
+.is-bw .ok-slit-glow--bw { opacity: 1; animation: ok-slit-breathe 2.4s ease-in-out infinite alternate; }
+.is-done .ok-slit-glow { animation: none; }
+@keyframes ok-slit-breathe { from { opacity: 0.72; } to { opacity: 1; } }
+
+/* Light falling out of the slit onto the paper and the wall below it, on the side that is printing. */
+.ok-slit-spill {
+  position: absolute;
+  z-index: 0;
+  top: calc(var(--u) * 150);
+  width: calc(var(--u) * 360);
+  height: calc(var(--u) * 300);
+  background: radial-gradient(ellipse 50% 45% at 50% 18%, rgba(255, 226, 178, 0.95) 0%, rgba(255, 226, 178, 0.4) 42%, rgba(255, 226, 178, 0) 75%);
+  pointer-events: none;
+  transition: transform 0.6s ease;
+}
+.is-colour .ok-slit-spill { left: calc(var(--u) * -25); }
+.is-bw .ok-slit-spill { left: calc(var(--u) * 285); }
+
+/* Paper comes out from the middle of the opening and slides down below the bezel. */
+.ok-slit-out {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  top: calc(var(--u) * (58 + 58));
+  height: calc(var(--u) * 520);
+  overflow: hidden;
+}
+.ok-slit-lane {
+  position: absolute;
+  top: 0;
+  width: 50%;
+  height: 100%;
+}
+.ok-slit-lane--colour { left: 0; }
+.ok-slit-lane--bw { left: 50%; }
+.ok-slit .ok-pp-sheet {
+  left: calc(var(--u) * 48);
+  top: 0;
+  width: calc(var(--u) * 214);
+  height: calc(var(--u) * 302);
+  padding: calc(var(--u) * 30) calc(var(--u) * 22) calc(var(--u) * 22);
+  gap: calc(var(--u) * 12);
+  border-radius: 0 0 calc(var(--u) * 8) calc(var(--u) * 8);
+  background: linear-gradient(180deg, #FFE7C2 0%, #FFF6E6 14%, #FFFDF8 30%, #FFFDF8 100%);
+  box-shadow: 0 calc(var(--u) * 18) calc(var(--u) * 30) calc(var(--u) * -16) rgba(90, 55, 20, 0.45);
+}
+.ok-slit .ok-pp-img { height: calc(var(--u) * 80); }

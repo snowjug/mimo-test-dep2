@@ -266,22 +266,38 @@ export const Mimo3PrintingScreen: React.FC<Mimo3PrintingScreenProps> = ({
         </dl>
       </section>
 
-      <div className="ok-pp ok-in-fade" style={{ '--d': '0.1s' } as React.CSSProperties} aria-hidden>
-        <div className="ok-pp-printer">
-          <span className="ok-pp-light" />
+      {/* The real MIMO 3.0 output: one wide walnut slit lit warm white from inside. Colour prints come out of the
+          left half, black & white out of the right half, so the sheet appears on the side the customer will collect from. */}
+      <div
+        className={`ok-slit ${isColour ? 'is-colour' : 'is-bw'}${done ? ' is-done' : ''} ok-in-fade`}
+        style={{ '--d': '0.1s' } as React.CSSProperties}
+        aria-hidden
+      >
+        <div className="ok-slit-labels">
+          <span className="ok-slit-label ok-slit-label--colour"><i />Colour</span>
+          <span className="ok-slit-label ok-slit-label--bw"><i />Black &amp; white</span>
         </div>
-        <div className="ok-pp-mouth">
-          {sheetsDone > 0 && !done && (
-            <div key={`out-${sheetsDone}`} className="ok-pp-sheet ok-pp-sheet--out">
+        <div className="ok-slit-frame">
+          <div className="ok-slit-opening">
+            <span className="ok-slit-glow ok-slit-glow--colour" />
+            <span className="ok-slit-glow ok-slit-glow--bw" />
+          </div>
+        </div>
+        <span className="ok-slit-spill" />
+        <div className="ok-slit-out">
+          <div className={`ok-slit-lane ${isColour ? 'ok-slit-lane--colour' : 'ok-slit-lane--bw'}`}>
+            {sheetsDone > 0 && !done && (
+              <div key={`out-${sheetsDone}`} className="ok-pp-sheet ok-pp-sheet--out">
+                <PaperFace colour={isColour} />
+              </div>
+            )}
+            <div
+              key={`s-${done ? 'done' : sheetsDone}`}
+              className="ok-pp-sheet"
+              style={{ transform: `translate3d(0, ${(sheetFrac - 1) * 100}%, 0)` }}
+            >
               <PaperFace colour={isColour} />
             </div>
-          )}
-          <div
-            key={`s-${done ? 'done' : sheetsDone}`}
-            className="ok-pp-sheet"
-            style={{ transform: `translate3d(0, ${(sheetFrac - 1) * 100}%, 0)` }}
-          >
-            <PaperFace colour={isColour} />
           </div>
         </div>
       </div>
