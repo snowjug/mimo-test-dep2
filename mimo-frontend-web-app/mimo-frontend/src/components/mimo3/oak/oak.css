@@ -2097,44 +2097,10 @@
   position: absolute;
   z-index: 3;
   left: calc(var(--u) * 800);
-  top: calc(var(--u) * 210);
+  top: calc(var(--u) * 250);
   width: calc(var(--u) * 620);
-  height: calc(var(--u) * 640);
+  height: calc(var(--u) * 600);
 }
-.ok-slit-labels {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  height: calc(var(--u) * 40);
-  margin-bottom: calc(var(--u) * 18);
-}
-.ok-slit-label {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: calc(var(--u) * 12);
-  font-family: var(--f-display);
-  font-size: calc(var(--u) * 22);
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--ink);
-  opacity: 0.34;
-  transition: opacity 0.6s ease;
-}
-.ok-slit-label i {
-  width: calc(var(--u) * 12);
-  height: calc(var(--u) * 12);
-  border-radius: 50%;
-  background: #C9BBA7;
-}
-.is-colour .ok-slit-label--colour,
-.is-bw .ok-slit-label--bw { opacity: 1; }
-.is-colour .ok-slit-label--colour i,
-.is-bw .ok-slit-label--bw i {
-  background: #FFD9A0;
-  box-shadow: 0 0 0 calc(var(--u) * 3) rgba(var(--warm), 0.55), 0 0 calc(var(--u) * 18) rgba(255, 196, 120, 0.9);
-}
-
 /* Walnut bezel: warm wood with a fine grain, a lit top edge and a deeper bottom edge. */
 .ok-slit-frame {
   position: relative;
@@ -2187,20 +2153,20 @@
   width: 50%;
   background: radial-gradient(ellipse 60% 120% at 50% 60%, #FFFFFF 0%, rgba(255, 250, 238, 0.85) 45%, rgba(255, 240, 214, 0) 100%);
   opacity: 0.35;
-  transition: opacity 0.6s ease;
+  transition: opacity 1.2s cubic-bezier(0.45, 0, 0.55, 1);
 }
 .ok-slit-glow--colour { left: 0; }
 .ok-slit-glow--bw { right: 0; }
 .is-colour .ok-slit-glow--colour,
-.is-bw .ok-slit-glow--bw { opacity: 1; animation: ok-slit-breathe 2.4s ease-in-out infinite alternate; }
+.is-bw .ok-slit-glow--bw { opacity: 1; animation: ok-slit-breathe 3.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate; }
 .is-done .ok-slit-glow { animation: none; }
-@keyframes ok-slit-breathe { from { opacity: 0.72; } to { opacity: 1; } }
+@keyframes ok-slit-breathe { from { opacity: 0.8; } to { opacity: 1; } }
 
 /* Light falling out of the slit onto the paper and the wall below it, on the side that is printing. */
 .ok-slit-spill {
   position: absolute;
   z-index: 0;
-  top: calc(var(--u) * 150);
+  top: calc(var(--u) * 92);
   width: calc(var(--u) * 360);
   height: calc(var(--u) * 300);
   background: radial-gradient(ellipse 50% 45% at 50% 18%, rgba(255, 226, 178, 0.95) 0%, rgba(255, 226, 178, 0.4) 42%, rgba(255, 226, 178, 0) 75%);
@@ -2216,7 +2182,7 @@
   z-index: 1;
   left: 0;
   right: 0;
-  top: calc(var(--u) * (58 + 58));
+  top: calc(var(--u) * 58);
   height: calc(var(--u) * 520);
   overflow: hidden;
 }
@@ -2240,3 +2206,17 @@
   box-shadow: 0 calc(var(--u) * 18) calc(var(--u) * 30) calc(var(--u) * -16) rgba(90, 55, 20, 0.45);
 }
 .ok-slit .ok-pp-img { height: calc(var(--u) * 80); }
+/* Smooth paper: glide at a steady pace between progress updates (no ease-in/ease-out stutter at each update),
+   and let the finished sheet sink away softly. */
+.ok-slit .ok-pp-sheet {
+  transition: transform 0.8s cubic-bezier(0.22, 0.61, 0.36, 1);
+  backface-visibility: hidden;
+}
+.ok-slit .ok-pp-sheet--out {
+  transition: none;
+  animation: ok-slit-sheet-out 1.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+@keyframes ok-slit-sheet-out {
+  from { transform: translate3d(0, 0, 0); opacity: 1; }
+  to { transform: translate3d(0, 18%, 0); opacity: 0; }
+}

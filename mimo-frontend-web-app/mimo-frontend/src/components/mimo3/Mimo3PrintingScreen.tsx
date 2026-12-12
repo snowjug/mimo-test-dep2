@@ -273,10 +273,6 @@ export const Mimo3PrintingScreen: React.FC<Mimo3PrintingScreenProps> = ({
         style={{ '--d': '0.1s' } as React.CSSProperties}
         aria-hidden
       >
-        <div className="ok-slit-labels">
-          <span className="ok-slit-label ok-slit-label--colour"><i />Colour</span>
-          <span className="ok-slit-label ok-slit-label--bw"><i />Black &amp; white</span>
-        </div>
         <div className="ok-slit-frame">
           <div className="ok-slit-opening">
             <span className="ok-slit-glow ok-slit-glow--colour" />
