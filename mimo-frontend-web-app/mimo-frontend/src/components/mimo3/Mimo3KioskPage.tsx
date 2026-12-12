@@ -92,6 +92,11 @@ export const Mimo3KioskPage: React.FC<Mimo3KioskPageProps> = ({ kioskId = 'SV-00
     }, 3500);
   }, []);
 
+  // A wrong-code error stays on the code screen until the customer starts typing a new code.
+  useEffect(() => {
+    if (code.length > 0 && toastError && codeFx === 'idle') setToastError(false);
+  }, [code, toastError, codeFx]);
+
   // Online / Offline listener
   useEffect(() => {
     const handleOnline = () => {
@@ -129,6 +134,7 @@ export const Mimo3KioskPage: React.FC<Mimo3KioskPageProps> = ({ kioskId = 'SV-00
         idleTimer = window.setTimeout(() => {
           setCurrentScreen('main-interface');
           setCode('');
+          setToastError(false);
         }, 20000);
       } else if (currentScreen === 'main-interface' && !showScreensaver) {
         // Activate screensaver after 60s of inactivity on home screen
@@ -185,6 +191,9 @@ export const Mimo3KioskPage: React.FC<Mimo3KioskPageProps> = ({ kioskId = 'SV-00
   // Reset to Clean Main State
   const handleReset = useCallback(() => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    // Leaving the flow must also clear a wrong-code error, or it shows again on the next visit to the code screen.
+    setToastMsg('');
+    setToastError(false);
     setCode('');
     setJobData(null);
     setPrintStatus('idle');
