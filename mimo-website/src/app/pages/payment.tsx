@@ -170,9 +170,10 @@ export function Payment() {
     setPromoCode("");
   };
 
+  const coinsPaused = true;
   const maxDiscountAllowed = totalCost * 0.5;
   const coinsNeededForMax = maxDiscountAllowed * 2;
-  const coinsToUse = applyCoins ? Math.min(mimoCoinsBalance, coinsNeededForMax) : 0;
+  const coinsToUse = !coinsPaused && applyCoins ? Math.min(mimoCoinsBalance, coinsNeededForMax) : 0;
   const discountAmount = coinsToUse * 0.5;
 
   const finalPrintCost = Math.max(0, totalCost - discountAmount - promoDiscount);
@@ -349,14 +350,23 @@ export function Payment() {
           )}
 
           {mimoCoinsBalance > 0 && (
-            <div className="flex min-h-[60px] items-center gap-3 border-t border-hairline px-4 py-3">
+            <div className="flex min-h-[60px] items-center gap-3 border-t border-hairline px-4 py-3 opacity-60">
               <label htmlFor="apply-coins" className="min-w-0 flex-1">
                 <span className="block text-[16px] text-ink">Use MIMO coins</span>
                 <span className="mt-0.5 block text-[13px] tabular-nums text-ink-3">
-                  {mimoCoinsBalance} available, up to {Math.min(mimoCoinsBalance, coinsNeededForMax)} usable here
+                  {coinsPaused
+                    ? `Temporarily paused (${mimoCoinsBalance} coins saved)`
+                    : `${mimoCoinsBalance} available, up to ${Math.min(mimoCoinsBalance, coinsNeededForMax)} usable here`}
                 </span>
               </label>
-              <Switch id="apply-coins" checked={applyCoins} onCheckedChange={setApplyCoins} />
+              <Switch
+                id="apply-coins"
+                checked={!coinsPaused && applyCoins}
+                disabled={coinsPaused}
+                onCheckedChange={(checked) => {
+                  if (!coinsPaused) setApplyCoins(checked);
+                }}
+              />
             </div>
           )}
         </Group>

@@ -170,12 +170,17 @@ async function resolveCustomerEmail({ db = defaultDb, userId, orderId, reqUser, 
  *   anything is written. The website controller never passes this.
  * @returns {Promise<{orderId:string, paymentSessionId:string|null, amount:number, free?:boolean, printCode?:string}>}
  */
+const COINS_REDEMPTION_PAUSED = true;
+
 async function createOrderForUser({ db = defaultDb, userId, jobIds, printOptions, couponCode, coinsToUse, customer = {}, reqUser, channel } = {}) {
   let coinsRequested = 0;
   if (coinsToUse !== undefined && coinsToUse !== null && coinsToUse !== "") {
     coinsRequested = Number(coinsToUse);
     if (!Number.isFinite(coinsRequested) || coinsRequested < 0) {
       throw new OrderServiceError(400, "coinsToUse must be a non-negative number.");
+    }
+    if (COINS_REDEMPTION_PAUSED && coinsRequested > 0) {
+      throw new OrderServiceError(400, "MIMO coins redemption is temporarily paused.");
     }
   }
   const orderId = `order_${uuidv4().replace(/-/g, "").substring(0, 10)}`;
