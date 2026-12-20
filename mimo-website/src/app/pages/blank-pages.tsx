@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ActionBar, ActionBarSpacer, AppBar, ChoiceRow, Group, PrimaryButton, Row, Stepper } from "../components/mimo/ui";
 import api from "../api";
+import { useKioskOutage } from "../utils/useKioskOutage";
+import { isPrinterDown } from "../utils/printer-status";
 import { clearPendingOrderBinding } from "../utils/checkout-order-state";
 
 export function BlankPages() {
@@ -10,6 +12,14 @@ export function BlankPages() {
   const type = searchParams.get("type") || "a4"; // "a4" or "graph"
   const [pageCount, setPageCount] = useState(1);
   const [directKioskId, setDirectKioskId] = useState<string | null>(null);
+
+  const { printers: printerStatuses } = useKioskOutage();
+  const isBwDown = (id: string | null) => isPrinterDown(printerStatuses, id, "bw");
+  const isSelectedDown = isBwDown(directKioskId);
+  // These sheets are black and white, so a machine whose B&W printer stopped cannot stay selected.
+  useEffect(() => {
+    if (isSelectedDown) setDirectKioskId(null);
+  }, [isSelectedDown]);
 
   const isGraph = type === "graph";
   const label = isGraph ? "Mimo Graph Sheet" : "A4 Blank Sheet";
@@ -117,9 +127,20 @@ export function BlankPages() {
 
         <Group title="Printer" className="mt-6">
           <div role="radiogroup" aria-label="Printer">
-            <ChoiceRow label="MIMO 1.0" detail="Black and white" selected={directKioskId === "CV-001"} onSelect={() => setDirectKioskId("CV-001")} />
-            <ChoiceRow label="MIMO 2.0" detail="Black and white or colour" selected={directKioskId === "SV-002"} onSelect={() => setDirectKioskId("SV-002")} />
-            <ChoiceRow label="MIMO 3.0" detail="Black and white or colour" selected={directKioskId === "SV-003"} onSelect={() => setDirectKioskId("SV-003")} />
+            {[
+              { id: "CV-001", name: "MIMO 1.0", detail: "Black and white" },
+              { id: "SV-002", name: "MIMO 2.0", detail: "Black and white or colour" },
+              { id: "SV-003", name: "MIMO 3.0", detail: "Black and white or colour" },
+            ].map((m) => (
+              <ChoiceRow
+                key={m.id}
+                label={m.name}
+                detail={isBwDown(m.id) ? "Black and white is not available right now" : m.detail}
+                disabled={isBwDown(m.id)}
+                selected={directKioskId === m.id}
+                onSelect={() => setDirectKioskId(m.id)}
+              />
+            ))}
           </div>
         </Group>
 

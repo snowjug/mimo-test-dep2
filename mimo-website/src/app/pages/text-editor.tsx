@@ -4,9 +4,11 @@ import { AlignLeft, AlignCenter, AlignRight, AlignJustify } from "lucide-react";
 import { ActionBar, ActionBarSpacer, AppBar, ChoiceRow, Group, PrimaryButton, Row, Segmented, Stepper } from "../components/mimo/ui";
 import api from "../api";
 import { toast } from "sonner";
+import { useKioskOutage } from "../utils/useKioskOutage";
+import { isPrinterDown } from "../utils/printer-status";
 import { clearPendingOrderBinding } from "../utils/checkout-order-state";
 
-interface SelectablePrinter { id: string; name: string; detail: string; }
+interface SelectablePrinter { id: string; name: string; detail: string; disabled?: boolean; }
 interface ApiMachine { machineId: string; displayName: string; capabilities: { colour?: boolean }; available: boolean; }
 
 /** Same 2 machines as before, used only until the /api/machines fetch resolves (and if it fails). */
@@ -30,7 +32,18 @@ export function TextEditor() {
   const [isProcessing, setIsProcessing] = useState(false);
 
   const [pricePerPage, setPricePerPage] = useState(2.80); // Dynamic from settings
-  const [printers, setPrinters] = useState<SelectablePrinter[]>(FALLBACK_PRINTERS);
+  const [machines, setPrinters] = useState<SelectablePrinter[]>(FALLBACK_PRINTERS);
+  // Text prints are black and white, so a machine whose B&W printer stopped cannot be chosen.
+  const { printers: printerStatuses } = useKioskOutage();
+  const printers = machines.map((m) =>
+    isPrinterDown(printerStatuses, m.id, "bw")
+      ? { ...m, detail: "Black and white is not available right now", disabled: true }
+      : m
+  );
+  const isSelectedDown = isPrinterDown(printerStatuses, directKioskId, "bw");
+  useEffect(() => {
+    if (isSelectedDown) setDirectKioskId(null);
+  }, [isSelectedDown]);
 
   useEffect(() => {
     api.get('/api/settings')
@@ -307,6 +320,7 @@ function TextEditorView(p: {
                 key={printer.id}
                 label={printer.name}
                 detail={printer.detail}
+                disabled={printer.disabled}
                 selected={p.directKioskId === printer.id}
                 onSelect={() => p.setDirectKioskId(printer.id)}
               />

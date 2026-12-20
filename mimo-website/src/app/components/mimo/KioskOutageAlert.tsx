@@ -1,14 +1,14 @@
 import React, { useState } from "react";
 import { AlertTriangle, Bell, Check, Loader2, Mail, PowerOff, X, Sparkles } from "lucide-react";
 import { useKioskOutage } from "../../utils/useKioskOutage";
+import { MODE_LABEL, whereToPrint } from "../../utils/printer-status";
 
 interface Props {
   className?: string;
-  onColorOutageNotice?: (isColorDown: boolean) => void;
 }
 
-export const KioskOutageAlert: React.FC<Props> = ({ className = "", onColorOutageNotice }) => {
-  const { outages, loading, subscribeEmail, subscribing, subscribedEmail } = useKioskOutage();
+export const KioskOutageAlert: React.FC<Props> = ({ className = "" }) => {
+  const { printers, allDown, customNotice, loading, subscribeEmail, subscribing, subscribedEmail } = useKioskOutage();
   const [emailInput, setEmailInput] = useState(() => localStorage.getItem("mimo_user_email") || "");
   const [emailError, setEmailError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -16,13 +16,7 @@ export const KioskOutageAlert: React.FC<Props> = ({ className = "", onColorOutag
   const [showNotifyForm, setShowNotifyForm] = useState(false);
   const [activeScope, setActiveScope] = useState<string>("all");
 
-  React.useEffect(() => {
-    if (onColorOutageNotice) {
-      onColorOutageNotice(Boolean(outages.mimo2ColorDown || outages.allDown));
-    }
-  }, [outages.mimo2ColorDown, outages.allDown, onColorOutageNotice]);
-
-  if (loading || !outages.hasActiveOutage) {
+  if (loading || !printers.some((p) => p.down)) {
     return null;
   }
 
@@ -50,7 +44,7 @@ export const KioskOutageAlert: React.FC<Props> = ({ className = "", onColorOutag
   /* ─────────────────────────────────────────────────────────────
    * CASE 1: BOTH MACHINES ARE DOWN (GLOBAL OUTAGE)
    * ───────────────────────────────────────────────────────────── */
-  if (outages.allDown) {
+  if (allDown) {
     return (
       <div className={`my-3 overflow-hidden rounded-[20px] border border-amber-300 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/40 p-4 shadow-sm ${className}`}>
         <div className="flex items-start gap-3">
@@ -60,19 +54,19 @@ export const KioskOutageAlert: React.FC<Props> = ({ className = "", onColorOutag
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <span className="font-bold text-[15px] sm:text-base text-amber-950 dark:text-amber-200">
-                Both MIMO Machines are Temporarily Offline
+                All MIMO machines are temporarily offline
               </span>
               <span className="inline-flex items-center rounded-full bg-amber-200/80 px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-amber-900 dark:bg-amber-900 dark:text-amber-200 animate-pulse">
                 Maintenance
               </span>
             </div>
             <p className="mt-1 text-[13px] text-amber-900/90 dark:text-amber-300 leading-relaxed">
-              Both MIMO 1.0 and MIMO 2.0 are currently undergoing maintenance. We apologize for the inconvenience! We will notify you once the machines are back in working condition.
+              MIMO 1.0, 2.0 and 3.0 are currently undergoing maintenance. We apologize for the inconvenience! We will notify you once the machines are back in working condition.
             </p>
 
-            {outages.customNotice && (
+            {customNotice && (
               <p className="mt-2 text-xs font-semibold text-amber-900 dark:text-amber-200 bg-amber-200/40 dark:bg-amber-900/40 p-2 rounded-lg">
-                📢 {outages.customNotice}
+                📢 {customNotice}
               </p>
             )}
 
@@ -118,69 +112,13 @@ export const KioskOutageAlert: React.FC<Props> = ({ className = "", onColorOutag
   /* ─────────────────────────────────────────────────────────────
    * CASE 2: INDIVIDUAL MACHINE OR PRINTER OUTAGES
    * ───────────────────────────────────────────────────────────── */
-  const activeAlerts: Array<{
-    scope: string;
-    title: string;
-    description: string;
-    tone: string;
-  }> = [];
-
-  if (outages.mimo1Down && !dismissedScopes.mimo1) {
-    const hw = outages.hardwareAlerts?.mimo1;
-    const title = hw?.paperOut
-      ? "MIMO 1.0 is Out of Paper"
-      : hw?.tonerOut
-        ? "MIMO 1.0 is Out of Toner"
-        : "MIMO 1.0 is currently not working";
-    const description =
-      hw?.message ||
-      "MIMO 1.0 is currently undergoing maintenance. MIMO 2.0 is operational and ready for your prints.";
-
-    activeAlerts.push({
-      scope: "mimo1",
-      title,
-      description,
-      tone: "amber",
-    });
-  }
-
-  if (outages.mimo2ColorDown && !dismissedScopes.mimo2_color) {
-    const hw = outages.hardwareAlerts?.mimo2_color;
-    const title = hw?.paperOut
-      ? "MIMO 2.0 Colour is Out of Paper"
-      : hw?.inkOut
-        ? "MIMO 2.0 Colour Ink is Exhausted"
-        : "MIMO 2.0 Colour printer is currently not working";
-    const description =
-      hw?.message ||
-      "The colour printer on MIMO 2.0 is currently under maintenance. Black & white printing is available on both MIMO 1.0 and MIMO 2.0.";
-
-    activeAlerts.push({
-      scope: "mimo2_color",
-      title,
-      description,
-      tone: "purple",
-    });
-  }
-
-  if (outages.mimo2BwDown && !dismissedScopes.mimo2_bw) {
-    const hw = outages.hardwareAlerts?.mimo2_bw;
-    const title = hw?.paperOut
-      ? "MIMO 2.0 Black & White is Out of Paper"
-      : hw?.tonerOut
-        ? "MIMO 2.0 Black & White is Out of Toner"
-        : "MIMO 2.0 Black & White is currently not working";
-    const description =
-      hw?.message ||
-      "Black & white printing on MIMO 2.0 is currently unavailable. Colour printing on MIMO 2.0 and B&W on MIMO 1.0 are operational.";
-
-    activeAlerts.push({
-      scope: "mimo2_bw",
-      title,
-      description,
-      tone: "amber",
-    });
-  }
+  const activeAlerts = printers
+    .filter((p) => p.down && !dismissedScopes[p.key])
+    .map((p) => ({
+      scope: p.key as string,
+      title: p.key === "mimo1" ? "MIMO 1.0 is not available" : `${p.machine} ${MODE_LABEL[p.type]} is not available`,
+      description: `${p.reason} ${whereToPrint(printers, p.type)}`,
+    }));
 
   if (!activeAlerts.length) {
     return null;
@@ -230,7 +168,7 @@ export const KioskOutageAlert: React.FC<Props> = ({ className = "", onColorOutag
                 {showNotifyForm && activeScope === alert.scope && (
                   <form onSubmit={handleSubscribe} className="mt-2.5 pt-2 border-t border-amber-200/80 dark:border-amber-900/50 space-y-1.5 animate-fadeIn">
                     <span className="block text-[11px] font-semibold text-amber-900 dark:text-amber-200">
-                      We'll send an email once {alert.title.toLowerCase().replace(" is currently not working", "")} is back:
+                      We'll send an email once {alert.title.replace(" is not available", "")} is back:
                     </span>
                     <div className="flex gap-1.5">
                       <input

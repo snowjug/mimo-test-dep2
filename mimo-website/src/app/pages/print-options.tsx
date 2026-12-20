@@ -7,6 +7,7 @@ import api from "../api";
 import { useTour } from "../utils/tour-context";
 import { KioskOutageAlert } from "../components/mimo/KioskOutageAlert";
 import { useKioskOutage } from "../utils/useKioskOutage";
+import { isMachineDown, isPrinterDown, whereToPrint } from "../utils/printer-status";
 
 interface UploadedFile {
   name: string;
@@ -528,57 +529,33 @@ export function PrintOptions() {
     if (copies > 1) setCopies(copies - 1);
   };
 
-  const { outages } = useKioskOutage();
-  const isMimo1Down = Boolean(outages.allDown || outages.mimo1Down);
-  const isMimo2ColorDown = Boolean(outages.allDown || outages.mimo2ColorDown);
-  const isMimo2BwDown = Boolean(outages.allDown || outages.mimo2BwDown);
-  const isMimo2Down = Boolean(outages.allDown || (outages.mimo2BwDown && outages.mimo2ColorDown));
-  const isAllPrintersDown = Boolean(outages.allDown || (isMimo1Down && isMimo2Down));
+  const { printers: printerStatuses, allDown: isAllPrintersDown } = useKioskOutage();
+  const isSelectedMachineDown = isMachineDown(printerStatuses, directKioskId);
+  const isSelectedBwDown = isPrinterDown(printerStatuses, directKioskId, "bw");
+  const isSelectedColorDown = isPrinterDown(printerStatuses, directKioskId, "color");
 
-  // Automatically shift customers away from problematic machines if selected
+  // A machine that stopped working can no longer stay selected; the customer picks another one.
   useEffect(() => {
-    if (directKioskId === "CV-001" && isMimo1Down) {
-      if (!isMimo2Down) {
-        toast.info("MIMO 1.0 is currently under maintenance. Switched to MIMO 2.0.");
-        setDirectKioskId("SV-002");
-        try {
-          sessionStorage.setItem("directKioskId", "SV-002");
-          localStorage.setItem("mimo_directKioskId", "SV-002");
-        } catch {}
-      } else {
-        setDirectKioskId(null);
-      }
-    } else if (directKioskId === "SV-002" && isMimo2Down) {
-      if (!isMimo1Down) {
-        toast.info("MIMO 2.0 is currently under maintenance. Switched to MIMO 1.0.");
-        setDirectKioskId("CV-001");
-        try {
-          sessionStorage.setItem("directKioskId", "CV-001");
-          localStorage.setItem("mimo_directKioskId", "CV-001");
-        } catch {}
-      } else {
-        setDirectKioskId(null);
-      }
-    }
-  }, [directKioskId, isMimo1Down, isMimo2Down]);
+    if (!isSelectedMachineDown) return;
+    toast.info("That machine is not available right now. Please choose another one.");
+    setDirectKioskId(null);
+  }, [isSelectedMachineDown]);
 
-  // If Colour printer on MIMO 2.0 is down and user is on color, auto-revert to bw
+  // Colour is down here: fall back to black and white, which never costs more.
   useEffect(() => {
-    if (directKioskId === "SV-002" && isMimo2ColorDown && colorMode === "color") {
-      toast.warning("MIMO 2.0 Colour printer is currently unavailable. Switched to Black & White.");
+    if (isSelectedColorDown && !isSelectedBwDown && colorMode === "color") {
+      toast.warning("Colour is not available on this machine right now. Switched to black & white.");
       setColorMode("bw");
     }
-  }, [directKioskId, isMimo2ColorDown, colorMode]);
+  }, [isSelectedColorDown, isSelectedBwDown, colorMode]);
 
-  // If B&W on MIMO 2.0 is down and user is on bw, auto-switch to color if available
+  // Only colour works here: the machine was chosen, so show the one mode it can print.
   useEffect(() => {
-    if (directKioskId === "SV-002" && isMimo2BwDown && colorMode === "bw") {
-      if (!isMimo2ColorDown) {
-        toast.warning("MIMO 2.0 Black & White printer is currently unavailable. Switched to Colour.");
-        setColorMode("color");
-      }
+    if (isSelectedBwDown && !isSelectedColorDown && !isSelectedMachineDown && colorMode === "bw") {
+      toast.warning(`Only colour is available on this machine. ${whereToPrint(printerStatuses, "bw")}`);
+      setColorMode("color");
     }
-  }, [directKioskId, isMimo2BwDown, isMimo2ColorDown, colorMode]);
+  }, [isSelectedBwDown, isSelectedColorDown, isSelectedMachineDown, colorMode]);
 
   const isSinglePageDocument = files.reduce((sum, f) => sum + (f.pageCount || 1), 0) <= 1;
   const selectedPrinter = printers.find((p) => p.id === directKioskId);
@@ -602,12 +579,8 @@ export function PrintOptions() {
   }, [isSinglePageDocument, isDuplexSupported, doubleSided, pageSelection]);
 
   const selectPrinter = (id: string) => {
-    if (id === "CV-001" && isMimo1Down) {
-      toast.error("MIMO 1.0 is currently unavailable for maintenance.");
-      return;
-    }
-    if (id === "SV-002" && isMimo2Down) {
-      toast.error("MIMO 2.0 is currently unavailable for maintenance.");
+    if (isMachineDown(printerStatuses, id)) {
+      toast.error("That machine is not available right now.");
       return;
     }
     setDirectKioskId(id);
@@ -625,13 +598,13 @@ export function PrintOptions() {
 
   const handleColorChange = (mode: "bw" | "color") => {
     if (mode === "color") {
-      if (isMimo2ColorDown) {
-        toast.error("MIMO 2.0 Colour printer is currently unavailable due to maintenance.");
+      if (isSelectedColorDown) {
+        toast.error(whereToPrint(printerStatuses, "color"));
         return;
       }
       const current = printers.find((p) => p.id === directKioskId);
       if (current && !current.supportsColor) {
-        const colorPrinter = printers.find((p) => p.supportsColor);
+        const colorPrinter = printers.find((p) => p.supportsColor && !isPrinterDown(printerStatuses, p.id, "color"));
         if (colorPrinter) {
           toast.info(`Switched to ${colorPrinter.name} for Color printing`);
           setDirectKioskId(colorPrinter.id);
@@ -640,16 +613,9 @@ export function PrintOptions() {
       setColorMode("color");
       setDoubleSided("single");
     } else {
-      if (directKioskId === "SV-002" && isMimo2BwDown) {
-        if (!isMimo1Down) {
-          toast.info("MIMO 2.0 B&W printer is unavailable. Switched to MIMO 1.0 for B&W printing.");
-          setDirectKioskId("CV-001");
-          setColorMode("bw");
-          return;
-        } else {
-          toast.error("Black & white printing is currently unavailable on MIMO 2.0.");
-          return;
-        }
+      if (isSelectedBwDown) {
+        toast.error(whereToPrint(printerStatuses, "bw"));
+        return;
       }
       setColorMode("bw");
     }
@@ -686,35 +652,33 @@ export function PrintOptions() {
         <Group title="Printer">
           <div role="radiogroup" aria-label="Printer">
             {printers.map((p) => {
-              const isCv001 = p.id === "CV-001";
-              const isSv002 = p.id === "SV-002";
-              const isPrinterDisabled = isCv001 ? isMimo1Down : isSv002 ? isMimo2Down : false;
+              const isPrinterDisabled = isMachineDown(printerStatuses, p.id);
+              const bwDown = isPrinterDown(printerStatuses, p.id, "bw");
+              const colorDown = p.supportsColor && isPrinterDown(printerStatuses, p.id, "color");
 
               let statusDetail = p.detail;
-              let statusBadge: React.ReactNode = null;
-
+              let badgeText: string | null = null;
               if (isPrinterDisabled) {
-                statusDetail = "Temporarily unavailable for maintenance";
-                statusBadge = (
-                  <span className="inline-flex items-center rounded-full bg-rose-100 dark:bg-rose-950/60 px-2 py-0.5 text-[11px] font-bold text-rose-700 dark:text-rose-300">
-                    Offline
-                  </span>
-                );
-              } else if (isSv002 && isMimo2ColorDown) {
-                statusDetail = "Black & white only (Colour printer under maintenance)";
-                statusBadge = (
-                  <span className="inline-flex items-center rounded-full bg-amber-100 dark:bg-amber-950/60 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300">
-                    Colour Offline
-                  </span>
-                );
-              } else if (isSv002 && isMimo2BwDown) {
-                statusDetail = "Colour only (Black & white printer under maintenance)";
-                statusBadge = (
-                  <span className="inline-flex items-center rounded-full bg-amber-100 dark:bg-amber-950/60 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300">
-                    B&W Offline
-                  </span>
-                );
+                statusDetail = "Not available right now";
+                badgeText = "Offline";
+              } else if (bwDown) {
+                statusDetail = "Colour only";
+                badgeText = "B&W offline";
+              } else if (colorDown) {
+                statusDetail = "Black and white only";
+                badgeText = "Colour offline";
               }
+              const statusBadge = badgeText && (
+                <span
+                  className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                    isPrinterDisabled
+                      ? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300"
+                      : "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300"
+                  }`}
+                >
+                  {badgeText}
+                </span>
+              );
 
               return (
                 <ChoiceRow
@@ -775,13 +739,13 @@ export function PrintOptions() {
                   options={[
                     {
                       value: "bw",
-                      label: isMimo2BwDown ? "Black and white (Offline)" : "Black and white",
-                      disabled: Boolean(directKioskId === "SV-002" && isMimo2BwDown),
+                      label: isSelectedBwDown ? "Black and white (Offline)" : "Black and white",
+                      disabled: isSelectedBwDown,
                     },
                     {
                       value: "color",
-                      label: isMimo2ColorDown ? "Colour (Offline)" : "Colour",
-                      disabled: isMimo2ColorDown,
+                      label: isSelectedColorDown ? "Colour (Offline)" : "Colour",
+                      disabled: isSelectedColorDown,
                     },
                   ]}
                 />
