@@ -41,6 +41,24 @@ const DEFAULT_OUTAGES: KioskOutageData = {
   activeNotices: [],
 };
 
+/**
+ * The backend reports allDown as soon as both B&W printers are down, which also hid the working colour printer.
+ * While colour on MIMO 2.0 is up, keep MIMO 2.0 open for colour only.
+ */
+export function keepColourAvailable(data: KioskOutageData): KioskOutageData {
+  if (!data.allDown || data.mimo2ColorDown || !data.mimo1Down || !data.mimo2BwDown) return data;
+  const { mimo1, mimo2_bw: bw } = data.hardwareAlerts ?? {};
+  return {
+    ...data,
+    allDown: false,
+    hardwareAlerts: {
+      ...data.hardwareAlerts,
+      mimo1: mimo1 && { ...mimo1, message: "MIMO 1.0 is under maintenance. Colour printing is available on MIMO 2.0." },
+      mimo2_bw: bw && { ...bw, message: "Black & white is currently unavailable. Colour printing is available on MIMO 2.0." },
+    },
+  };
+}
+
 export function useKioskOutage() {
   const [outages, setOutages] = useState<KioskOutageData>(DEFAULT_OUTAGES);
   const [loading, setLoading] = useState(true);
@@ -51,7 +69,7 @@ export function useKioskOutage() {
     try {
       const res = await api.get<KioskOutageData>("/api/kiosk-outages");
       if (res.data) {
-        setOutages(res.data);
+        setOutages(keepColourAvailable(res.data));
       }
     } catch (err) {
       // Gracefully fall back to normal operational state if offline
