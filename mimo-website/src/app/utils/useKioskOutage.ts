@@ -42,19 +42,20 @@ const DEFAULT_OUTAGES: KioskOutageData = {
 };
 
 /**
- * The backend reports allDown as soon as both B&W printers are down, which also hid the working colour printer.
- * While colour on MIMO 2.0 is up, keep MIMO 2.0 open for colour only.
+ * TEMPORARY (2026-12-20): toner was refilled on MIMO 2.0 but the backend still reports it as empty, so MIMO 2.0 B&W is
+ * shown as working regardless of the backend. Remove once the admin toner reset / outage switch works again, because
+ * until then the website will not show a real MIMO 2.0 B&W outage.
  */
-export function keepColourAvailable(data: KioskOutageData): KioskOutageData {
-  if (!data.allDown || data.mimo2ColorDown || !data.mimo1Down || !data.mimo2BwDown) return data;
-  const { mimo1, mimo2_bw: bw } = data.hardwareAlerts ?? {};
+export function forceMimo2Open(data: KioskOutageData): KioskOutageData {
+  const bw = data.hardwareAlerts?.mimo2_bw;
   return {
     ...data,
     allDown: false,
+    mimo2BwDown: false,
+    hasActiveOutage: data.mimo1Down || data.mimo2ColorDown,
     hardwareAlerts: {
       ...data.hardwareAlerts,
-      mimo1: mimo1 && { ...mimo1, message: "MIMO 1.0 is under maintenance. Colour printing is available on MIMO 2.0." },
-      mimo2_bw: bw && { ...bw, message: "Black & white is currently unavailable. Colour printing is available on MIMO 2.0." },
+      mimo2_bw: bw && { ...bw, paperOut: false, tonerOut: false, hasIssue: false, problem: null, message: null },
     },
   };
 }
@@ -69,7 +70,7 @@ export function useKioskOutage() {
     try {
       const res = await api.get<KioskOutageData>("/api/kiosk-outages");
       if (res.data) {
-        setOutages(keepColourAvailable(res.data));
+        setOutages(forceMimo2Open(res.data));
       }
     } catch (err) {
       // Gracefully fall back to normal operational state if offline
