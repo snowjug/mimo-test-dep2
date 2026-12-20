@@ -90,4 +90,22 @@ test.describe("Kiosk festival themes", () => {
     await kioskTheme.getAdminKioskThemes({}, t);
     assert.deepStrictEqual(t.body.themes, { "CV-001": "default", "SV-002": "default", "SV-003": "default" });
   });
+
+  test("refreshing one kiosk does not reload the others", async () => {
+    seed({});
+    const r = response();
+    await kioskTheme.postAdminKioskRefreshOne({ params: { kioskId: "SV-003" } }, r);
+    assert.ok(r.body.refreshAt);
+    const seen = {};
+    for (const id of ["CV-001", "SV-002", "SV-003"]) {
+      const k = response();
+      await kioskTheme.getApiKioskTheme({ query: { kioskId: id } }, k);
+      seen[id] = k.body.refreshAt;
+    }
+    assert.deepStrictEqual(seen, { "CV-001": null, "SV-002": null, "SV-003": r.body.refreshAt });
+
+    const bad = response();
+    await kioskTheme.postAdminKioskRefreshOne({ params: { kioskId: "XX-999" } }, bad);
+    assert.strictEqual(bad.code, 400);
+  });
 });

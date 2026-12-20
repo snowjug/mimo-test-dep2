@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Check, Loader2, MapPin, Power, RefreshCw, Wifi } from 'lucide-react';
 import api from '../../api';
 import { GuardianPage } from '../Guardian/GuardianPage';
+import { Mimo3ScreensaverCard } from './Mimo3ScreensaverCard';
 
 /**
  * My Machines: every machine's name, location and screen look, in one place.
@@ -277,6 +278,8 @@ export const MachineUIPage: React.FC = () => {
             />
           </section>
         )}
+
+        <Mimo3ScreensaverCard />
 
         <section className="p-4 sm:p-5 rounded-2xl bg-[var(--surface)] border border-[var(--border)] flex items-center justify-between gap-3">
           <div className="min-w-0">

@@ -778,6 +778,23 @@
   right: calc(var(--u) * 64);
   border-radius: calc(var(--u) * 72);
 }
+.ok-saver-video {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #000;
+}
+/* Readable on any video, bright or dark. */
+.ok .ok-saver-cta--video {
+  z-index: 3;
+  padding: calc(var(--u) * 20) calc(var(--u) * 36);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+}
 .ok-saver-pool {
   position: absolute;
   z-index: 0;

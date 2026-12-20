@@ -27,6 +27,7 @@ router.post("/admin/screensaver", adminAuthMiddleware, admin.postAdminScreensave
 router.get("/admin/kiosk-themes", adminAuthMiddleware, kioskTheme.getAdminKioskThemes);
 router.post("/admin/kiosk-themes", adminAuthMiddleware, kioskTheme.postAdminKioskThemes);
 router.post("/admin/kiosk-themes/refresh", adminAuthMiddleware, kioskTheme.postAdminKioskRefresh);
+router.post("/admin/kiosk-themes/refresh/:kioskId", adminAuthMiddleware, kioskTheme.postAdminKioskRefreshOne);
 router.get("/admin/machines", adminAuthMiddleware, machineDirectory.getAdminMachines);
 router.put("/admin/machines/:kioskId", adminAuthMiddleware, machineDirectory.putAdminMachine);
 router.post("/admin/machines/:kioskId/power", adminAuthMiddleware, machineDirectory.postAdminMachinePower);

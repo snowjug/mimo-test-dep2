@@ -33,18 +33,22 @@ async function readThemes() {
     updatedAt: data.updatedAt || null,
     updatedBy: data.updatedBy || null,
     refreshAt: data.refreshAt || null,
+    refreshByKiosk: data.refreshByKiosk || {},
   };
 }
+
+/** The newer of "refresh all" and this kiosk's own refresh (ISO strings sort by time). */
+const latestRefresh = (refreshAt, own) => [refreshAt, own].filter(Boolean).sort().pop() || null;
 
 // GET /api/kiosk-theme?kioskId=SV-002 (public, polled by the kiosks)
 const getApiKioskTheme = async (req, res) => {
   const kioskId = cleanKioskId(req.query && req.query.kioskId);
   if (typeof res.set === "function") res.set("Cache-Control", "no-store");
   try {
-    const { themes, updatedAt, refreshAt } = await readThemes();
+    const { themes, updatedAt, refreshAt, refreshByKiosk } = await readThemes();
     // refreshAt: when an admin pressed "Refresh all machines"; a kiosk that sees a newer value than the one it
     // started with reloads itself the next time it is idle on its welcome screen.
-    res.json({ kioskId: kioskId || null, theme: themes[kioskId] || DEFAULT_THEME, updatedAt, refreshAt });
+    res.json({ kioskId: kioskId || null, theme: themes[kioskId] || DEFAULT_THEME, updatedAt, refreshAt: latestRefresh(refreshAt, refreshByKiosk[kioskId]) });
   } catch (err) {
     console.error("[KIOSK-THEME] read failed:", err.message);
     // A kiosk must always get an answer it can render: fall back to the default UI.
@@ -108,4 +112,18 @@ const postAdminKioskRefresh = async (req, res) => {
   }
 };
 
-module.exports = { getApiKioskTheme, getAdminKioskThemes, postAdminKioskThemes, postAdminKioskRefresh, KIOSK_THEMES, THEME_KIOSKS, DEFAULT_THEME };
+// POST /admin/kiosk-themes/refresh/:kioskId (admin): ask one kiosk to reload its screen (when idle).
+const postAdminKioskRefreshOne = async (req, res) => {
+  const kioskId = cleanKioskId(req.params && req.params.kioskId);
+  if (!THEME_KIOSKS.includes(kioskId)) return res.status(400).json({ error: "Unknown kiosk" });
+  try {
+    const refreshAt = new Date().toISOString();
+    await themesRef().set({ refreshByKiosk: { [kioskId]: refreshAt } }, { merge: true });
+    res.json({ success: true, kioskId, refreshAt });
+  } catch (err) {
+    console.error("[KIOSK-THEME] refresh failed:", err.message);
+    res.status(500).json({ error: "Could not send the refresh." });
+  }
+};
+
+module.exports = { postAdminKioskRefreshOne, getApiKioskTheme, getAdminKioskThemes, postAdminKioskThemes, postAdminKioskRefresh, KIOSK_THEMES, THEME_KIOSKS, DEFAULT_THEME };

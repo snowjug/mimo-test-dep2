@@ -1,23 +1,10 @@
 import React from 'react';
 import { OakScreen, OakMark, OakSeam, useMinuteClock, splitTime, formatDate } from './oak/OakShell';
+import { swallowNextClick } from './oak/swallowNextClick';
 
 interface Mimo3OakScreensaverProps {
   isActive: boolean;
   onTap: () => void;
-}
-
-function swallowNextClick() {
-  const swallow = (ev: Event) => {
-    ev.stopPropagation();
-    ev.preventDefault();
-    done();
-  };
-  const timer = window.setTimeout(() => done(), 700);
-  const done = () => {
-    window.clearTimeout(timer);
-    window.removeEventListener('click', swallow, true);
-  };
-  window.addEventListener('click', swallow, true);
 }
 
 /** Clock in its own component so the once-a-minute update re-renders only these few nodes. */

@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { WarningCircle, Info, X, Wrench, WifiSlash } from '@phosphor-icons/react';
 import { Mimo3XmasScreensaver } from '../festive/christmas/screens/mimo3/Mimo3XmasScreensaver';
 import { Mimo3OakScreensaver } from './Mimo3OakScreensaver';
+import { Mimo3VideoScreensaver } from './Mimo3VideoScreensaver';
+import { useMimo3ScreensaverVideo } from '../../hooks/useMimo3ScreensaverVideo';
 import { Mimo3MainScreen } from './Mimo3MainScreen';
 import { useKioskTheme } from '../../hooks/useKioskTheme';
 import { ChristmasWelcome } from '../festive/christmas/ChristmasWelcome';
@@ -52,6 +54,11 @@ export const Mimo3KioskPage: React.FC<Mimo3KioskPageProps> = ({ kioskId = 'SV-00
   // Festival UI chosen in the admin dashboard (Configuration → Kiosk Theme); 'default' keeps Mimo3MainScreen.
   const [themeCanReload, setThemeCanReload] = useState(false);
   const kioskTheme = useKioskTheme(activeKioskId, themeCanReload);
+
+  // Screensaver video chosen in the admin dashboard; one this browser cannot play falls back to the built-in one.
+  const saverVideo = useMimo3ScreensaverVideo(activeKioskId);
+  const [badVideoSrc, setBadVideoSrc] = useState<string | null>(null);
+  const hasSaverVideo = saverVideo !== null && saverVideo.src !== badVideoSrc;
 
   // Navigation & Screen State
   const [currentScreen, setCurrentScreen] = useState<Mimo3ScreenState>('main-interface');
@@ -398,7 +405,7 @@ export const Mimo3KioskPage: React.FC<Mimo3KioskPageProps> = ({ kioskId = 'SV-00
       )}
 
       {/* ================= LIVING BOTTOM GLOW (default look) ================= */}
-      {kioskTheme !== 'christmas' && (
+      {kioskTheme !== 'christmas' && !(hasSaverVideo && showScreensaver) && (
         <OakAura
           low={currentScreen === 'code-entry-screen'}
           mid={currentScreen === 'printing-screen' || currentScreen === 'summary-screen'}
@@ -411,7 +418,19 @@ export const Mimo3KioskPage: React.FC<Mimo3KioskPageProps> = ({ kioskId = 'SV-00
       )}
 
       {/* ================= STEP 1: IDLE SCREENSAVER ================= */}
-      {kioskTheme === 'christmas' ? (
+      {hasSaverVideo ? (
+        showScreensaver && (
+          <Mimo3VideoScreensaver
+            src={saverVideo.src}
+            playSound={saverVideo.playSound}
+            onTap={() => {
+              oakSound.wake(); // peaceful wake-up chord
+              setShowScreensaver(false);
+            }}
+            onError={() => setBadVideoSrc(saverVideo.src)}
+          />
+        )
+      ) : kioskTheme === 'christmas' ? (
         <Mimo3XmasScreensaver
           isActive={showScreensaver}
           onTap={() => {
