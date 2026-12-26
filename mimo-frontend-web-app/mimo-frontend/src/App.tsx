@@ -115,7 +115,7 @@ function App() {
     let cancelled = false;
     const fetchOutages = async () => {
       try {
-        const res = await fetch("https://api-upqxuj7evq-uc.a.run.app/api/kiosk-outages");
+        const res = await fetch("https://old-api-removed.invalid/api/kiosk-outages");
         if (!res.ok) return;
         const data = await res.json();
         if (cancelled) return;
@@ -234,7 +234,7 @@ function App() {
               ]
             };
           } else {
-            const res = await fetch("https://api-upqxuj7evq-uc.a.run.app/get-documents-by-code", {
+            const res = await fetch("https://old-api-removed.invalid/get-documents-by-code", {
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
@@ -267,7 +267,7 @@ function App() {
           if (code !== "0000" && code !== "9999") {
             let printRes: Response | null = null;
             try {
-              printRes = await fetch("https://api-upqxuj7evq-uc.a.run.app/kiosk/print", {
+              printRes = await fetch("https://old-api-removed.invalid/kiosk/print", {
                 method: "POST",
                 headers: {
                   "Content-Type": "application/json",

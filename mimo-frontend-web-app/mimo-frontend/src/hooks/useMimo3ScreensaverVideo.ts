@@ -13,7 +13,7 @@ export interface ScreensaverVideo {
   playSound: boolean;
 }
 
-const BACKEND_URL = 'https://api-upqxuj7evq-uc.a.run.app';
+const BACKEND_URL = 'https://old-api-removed.invalid';
 const CONFIG_KEY = 'mimo3_screensaver_video';
 const CACHE_NAME = 'mimo3-screensaver';
 const POLL_MS = 60000;

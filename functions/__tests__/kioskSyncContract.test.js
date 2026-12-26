@@ -181,7 +181,7 @@ describe("MIMO 2.0 Sync Safety & Contract Tests", () => {
       const validDoc = {
         printCode: "9481",
         status: "paid",
-        fileUrl: "gs://mimo-v2-11868.firebasestorage.app/uploads/test.pdf",
+        fileUrl: "gs://old-project-removed.firebasestorage.app/uploads/test.pdf",
         kioskId: "SV-002",
         colorMode: "color"
       };

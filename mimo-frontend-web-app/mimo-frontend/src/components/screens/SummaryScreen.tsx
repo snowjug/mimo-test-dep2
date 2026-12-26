@@ -47,7 +47,7 @@ interface SummaryScreenProps {
     christmas?: boolean;
 }
 
-const BACKEND_URL = 'https://api-upqxuj7evq-uc.a.run.app';
+const BACKEND_URL = 'https://old-api-removed.invalid';
 const DEMO_CODES = ['0000', '9999'];
 const AUTO_RESET_MS = 30000;
 // While the customer is choosing what went wrong they need longer than the normal session timeout.

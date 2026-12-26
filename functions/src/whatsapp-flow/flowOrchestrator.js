@@ -33,7 +33,7 @@ const {
 // (returnUrl) already hardcode for this deployed API — reused here, not invented, so the payment-link page
 // this points at is the EXISTING /wa-pay/:orderId route (whatsapp.controller.js's getWaPay), which already
 // builds a Cashfree Orders-API checkout page for exactly the kind of order createOrderForUser creates.
-const API_BASE_URL = "https://api-upqxuj7evq-uc.a.run.app";
+const API_BASE_URL = "https://old-api-removed.invalid";
 
 /**
  * Mission 21 (was Mission 19's defaultNotifyFlowOrder, now returns/throws a classified outcome instead of a

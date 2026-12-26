@@ -47,7 +47,7 @@ test("NODE_ENV=production ignores a localhost converter URL even without K_SERVI
 
 test("GCLOUD_PROJECT or FIREBASE_CONFIG runtime ignores a localhost converter URL", () => {
   assert.strictEqual(
-    resolveConverterUrl({ GCLOUD_PROJECT: "mimo-v2-11868", CONVERTER_SERVICE_URL: "http://localhost:8082" }),
+    resolveConverterUrl({ GCLOUD_PROJECT: "old-project-removed", CONVERTER_SERVICE_URL: "http://localhost:8082" }),
     DEFAULT_CONVERTER_SERVICE_URL
   );
   assert.strictEqual(

@@ -16,7 +16,7 @@ never committed to this repository and never passed as a command-line argument, 
 visible to any other local process via `ps`). See deploy/README.md for the full setup.
 
 Required environment variables (mirrors guardian.publisher.PublisherConfig):
-  GUARDIAN_API_HOST         e.g. "api-upqxuj7evq-uc.a.run.app" (no scheme, no path)
+  GUARDIAN_API_HOST         e.g. "old-api-removed.invalid" (no scheme, no path)
   GUARDIAN_DERIVED_KEY_HEX  64 hex characters (32 bytes) -- the per-kiosk key, never the master key
   GUARDIAN_KEY_VERSION      optional, default "1"
 """

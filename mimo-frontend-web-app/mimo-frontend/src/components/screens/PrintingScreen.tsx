@@ -5,7 +5,7 @@ import { DiyaRow, FestiveBackdrop, Mandala, ZariBorder } from '../festive/Navara
 import { Mimo1XmasPrinting } from '../festive/christmas/screens/mimo1/Mimo1XmasScreens';
 
 
-const BACKEND_URL = "https://api-upqxuj7evq-uc.a.run.app";
+const BACKEND_URL = "https://old-api-removed.invalid";
 // '0000' and '9999' are both faked entirely client-side in App.tsx (no print_jobs doc is ever created for
 // them), so neither can ever be found by a real backend poll. '9999' used to be missing from this list here,
 // so it would poll job-status for a job that doesn't exist, sit on "Warming up printer…" forever, and only

@@ -37,7 +37,7 @@ interface Mimo3KioskPageProps {
   kioskId?: string | null;
 }
 
-const BACKEND_URL = 'https://api-upqxuj7evq-uc.a.run.app';
+const BACKEND_URL = 'https://old-api-removed.invalid';
 
 /**
  * Synthesizes a crisp, subtle mechanical click sound via Web Audio API.

@@ -34,7 +34,7 @@ def main():
     parser = argparse.ArgumentParser(description="Trigger automated colour ink cleaning test")
     parser.add_argument("--printer", default=os.getenv("COLOR_PRINTER_NAME", "Epson_L3250"), help="Colour printer name (default: Epson_L3250)")
     parser.add_argument("--kiosk", default=os.getenv("KIOSK_ID", "SV-002"), help="Kiosk ID (default: SV-002)")
-    parser.add_argument("--backend-url", default=os.getenv("BACKEND_URL", "https://api-upqxuj7evq-uc.a.run.app"), help="Backend URL")
+    parser.add_argument("--backend-url", default=os.getenv("BACKEND_URL", "https://old-api-removed.invalid"), help="Backend URL")
     args = parser.parse_args()
 
     os.environ["BACKEND_URL"] = args.backend_url

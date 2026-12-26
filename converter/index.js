@@ -11,7 +11,7 @@ app.use(express.json({ limit: "25mb" }));
 
 // ── Environment Configuration ────────────────────────────────────────────────
 const PORT = parseInt(process.env.PORT || "8080", 10);
-const STORAGE_BUCKET = process.env.STORAGE_BUCKET || "mimo-v2-11868.firebasestorage.app";
+const STORAGE_BUCKET = process.env.STORAGE_BUCKET || "old-project-removed.firebasestorage.app";
 const INTERNAL_SECRET = process.env.INTERNAL_CONVERTER_SECRET || "";
 const CONVERSION_TIMEOUT_MS = parseInt(process.env.CONVERSION_TIMEOUT_MS || "60000", 10);
 

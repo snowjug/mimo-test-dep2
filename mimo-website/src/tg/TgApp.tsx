@@ -17,7 +17,7 @@ import {
    haptics are used inside Telegram; an in-page ActionBar is the fallback.
    ──────────────────────────────────────────────────────────────────────────────────────────────── */
 
-const API_URL = import.meta.env.DEV ? (import.meta.env.VITE_API_URL || 'http://localhost:3000') : 'https://api-upqxuj7evq-uc.a.run.app';
+const API_URL = import.meta.env.DEV ? (import.meta.env.VITE_API_URL || 'http://localhost:3000') : 'https://old-api-removed.invalid';
 const SESSION_KEY = 'mimo_tg_token';
 const PENDING_KEY = 'mimo_tg_pending';
 const LAST_CODE_KEY = 'mimo_tg_last_code';

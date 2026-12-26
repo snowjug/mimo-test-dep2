@@ -189,7 +189,7 @@ def send_cleaning_notification(kiosk_id=None, printer_name=DEFAULT_PRINTER_NAME,
     email_delivered = False
 
     # 1. Try Backend API endpoint (Nodemailer transporter with Secret Manager GMAIL_APP_PASSWORD)
-    api_url = os.getenv("BACKEND_URL", "https://api-upqxuj7evq-uc.a.run.app")
+    api_url = os.getenv("BACKEND_URL", "https://old-api-removed.invalid")
     secret = os.getenv("INTERNAL_WEBHOOK_SECRET", "mimo_secret_123")
     if requests and api_url:
         try:

@@ -220,7 +220,7 @@ def init_firebase():
     try:
         cred = credentials.Certificate('serviceAccountKey.json')
         firebase_admin.initialize_app(cred, {
-            'storageBucket': 'mimo-v2-11868.firebasestorage.app'
+            'storageBucket': 'old-project-removed.firebasestorage.app'
         })
         db = firestore.client()
         bucket = storage.bucket()
@@ -1921,7 +1921,7 @@ def report_print_failure(doc_ref, reason):
         print(f"⚠️ [AUTO-REFUND] INTERNAL_WEBHOOK_SECRET is not set — skipping report-failure call for job {job_id}")
     else:
         try:
-            api_url = os.environ.get("BACKEND_URL", "https://api-upqxuj7evq-uc.a.run.app")
+            api_url = os.environ.get("BACKEND_URL", "https://old-api-removed.invalid")
             endpoint = f"{api_url.rstrip('/')}/kiosk/report-failure"
             print(f"📣 [AUTO-REFUND] Reporting print failure for job {job_id} to backend: {reason}")
             res = requests.post(endpoint, json={
@@ -2990,7 +2990,7 @@ def keep_warm_loop():
     time.sleep(60)
     while True:
         try:
-            requests.get("https://api-upqxuj7evq-uc.a.run.app/", timeout=10)
+            requests.get("https://old-api-removed.invalid/", timeout=10)
         except:
             pass
         time.sleep(600)
@@ -3130,7 +3130,7 @@ def _report_supply_reset_backend(endpoint, payload, log_tag="TONER-RESET"):
     """Best-effort webhook to record Pi supply-reset verification and escalate physical lockouts by email."""
     import requests
     secret = os.environ.get("INTERNAL_WEBHOOK_SECRET", "mimo_secret_123")
-    api_url = os.environ.get("BACKEND_URL", "https://api-upqxuj7evq-uc.a.run.app")
+    api_url = os.environ.get("BACKEND_URL", "https://old-api-removed.invalid")
     try:
         res = requests.post(
             f"{api_url.rstrip('/')}{endpoint}",

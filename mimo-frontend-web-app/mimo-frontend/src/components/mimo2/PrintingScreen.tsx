@@ -16,7 +16,7 @@ const expectedPrintMs = (colorMode: 'color' | 'bw' | undefined, totalSheets: num
     : (16 + 2.2 * totalSheets) * 1000;
 const SV002_CEILING = 95;
 
-const BACKEND_URL = "https://api-upqxuj7evq-uc.a.run.app";
+const BACKEND_URL = "https://old-api-removed.invalid";
 
 const FlowerIcon1: React.FC = () => (
   <svg 

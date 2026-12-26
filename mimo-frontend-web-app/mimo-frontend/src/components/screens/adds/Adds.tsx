@@ -9,7 +9,7 @@ interface AddsProps {
   kioskId?: string | null;
 }
 
-const BACKEND_URL = "https://api-upqxuj7evq-uc.a.run.app";
+const BACKEND_URL = "https://old-api-removed.invalid";
 
 /**
  * Normalizes media URLs for kiosk screensaver playback:
@@ -121,7 +121,7 @@ export function Adds({ isActive, onTap, onTimeoutChange, kioskId }: AddsProps) {
       if (cleanKioskId) {
         try {
           const fsKioskRes = await fetch(
-            `https://firestore.googleapis.com/v1/projects/mimo-v2-11868/databases/(default)/documents/kiosk_screensavers/${encodeURIComponent(cleanKioskId)}`
+            `https://firestore.googleapis.com/v1/projects/old-project-removed/databases/(default)/documents/kiosk_screensavers/${encodeURIComponent(cleanKioskId)}`
           );
           if (fsKioskRes.ok) {
             const docData = await fsKioskRes.json();
@@ -154,7 +154,7 @@ export function Adds({ isActive, onTap, onTimeoutChange, kioskId }: AddsProps) {
       // 2. Try Firestore REST for Global Default screensaver
       try {
         const fsRes = await fetch(
-          "https://firestore.googleapis.com/v1/projects/mimo-v2-11868/databases/(default)/documents/mimo_settings/screensaver"
+          "https://firestore.googleapis.com/v1/projects/old-project-removed/databases/(default)/documents/mimo_settings/screensaver"
         );
         if (fsRes.ok) {
           const docData = await fsRes.json();

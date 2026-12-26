@@ -35,7 +35,7 @@ const PILE_Y = 58;
 const PILE_MAX = 14;
 const easeInOut = (k: number) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
 
-const BACKEND_URL = 'https://api-upqxuj7evq-uc.a.run.app';
+const BACKEND_URL = 'https://old-api-removed.invalid';
 const isDemoCode = (c?: string) => c === '0000' || c === '9999';
 
 /** Counts smoothly from the shown number to the new one (eased, ~0.7 s) instead of jumping. Writes to the DOM. */

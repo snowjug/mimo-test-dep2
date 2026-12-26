@@ -10,7 +10,7 @@ import puppeteer from 'puppeteer-core';
 
 const [, , DIST, LABEL = 'build', ...ONLY] = process.argv;
 const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
-const API = 'api-upqxuj7evq-uc.a.run.app';
+const API = 'old-api-removed.invalid';
 
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp' };

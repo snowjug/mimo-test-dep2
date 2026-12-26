@@ -37,7 +37,7 @@ function getSecretKey() {
   return key;
 }
 
-const googleClient = new (require("google-auth-library").OAuth2Client)(process.env.GOOGLE_CLIENT_ID || "144514765704-a3nm5kgbtehioia9eki37s3t8doasfi1.apps.googleusercontent.com");
+const googleClient = new (require("google-auth-library").OAuth2Client)(process.env.GOOGLE_CLIENT_ID || "REMOVED.apps.googleusercontent.com");
 
 const CASHFREE_BASE_URL = process.env.CASHFREE_ENV === "production"
   ? "https://api.cashfree.com/pg"
@@ -53,7 +53,7 @@ const cashfreeHeaders = {
 };
 
 // ================= OFFICE CONVERTER HELPER =================
-const DEFAULT_CONVERTER_SERVICE_URL = "https://mimo-office-converter-upqxuj7evq-uc.a.run.app";
+const DEFAULT_CONVERTER_SERVICE_URL = "https://old-converter-removed.invalid";
 const CONVERTER_SERVICE_URL = process.env.CONVERTER_SERVICE_URL || DEFAULT_CONVERTER_SERVICE_URL;
 
 const INTERNAL_CONVERTER_SECRET = process.env.INTERNAL_CONVERTER_SECRET || "";

@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from 'react';
  */
 export type KioskTheme = 'default' | 'christmas';
 const KNOWN_THEMES: KioskTheme[] = ['default', 'christmas'];
-const BACKEND_URL = 'https://api-upqxuj7evq-uc.a.run.app';
+const BACKEND_URL = 'https://old-api-removed.invalid';
 const CACHE_KEY = 'mimo_kiosk_theme';
 const POLL_MS = 30000;
 

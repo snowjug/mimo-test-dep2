@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const PROD_API_URL = 'https://api-upqxuj7evq-uc.a.run.app';
+const PROD_API_URL = 'https://old-api-removed.invalid';
 
 // Production always talks to the Firebase Functions API (same rule as mimo-website/src/app/api.ts).
 // The admin build is produced by the customer site's Vercel build, so a build-time VITE_API_URL set

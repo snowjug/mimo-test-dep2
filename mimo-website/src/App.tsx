@@ -112,7 +112,7 @@ const DocumentScanner = lazyWithRetry(() => import("./app/pages/document-scanner
 export default function App() {
   // Silent background ping to wake up the Firebase Cloud Function (Cold Start bypass)
   useEffect(() => {
-    const apiUrl = import.meta.env.VITE_API_URL || "https://api-upqxuj7evq-uc.a.run.app";
+    const apiUrl = import.meta.env.VITE_API_URL || "https://old-api-removed.invalid";
     fetch(apiUrl).catch(() => {}); // Ignore errors, just fire and forget to wake up server
   }, []);
 

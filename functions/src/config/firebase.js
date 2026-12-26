@@ -8,7 +8,7 @@ if (!admin.apps.length) {
   let credential = null;
   const rawKey = process.env.MIMO_SA_PRIVATE_KEY;
   const clientEmail = process.env.MIMO_SA_CLIENT_EMAIL;
-  const projectId = process.env.MIMO_SA_PROJECT_ID || "mimo-v2-11868";
+  const projectId = process.env.MIMO_SA_PROJECT_ID || "old-project-removed";
 
   if (rawKey && clientEmail) {
     credential = admin.credential.cert({
@@ -35,7 +35,7 @@ if (!admin.apps.length) {
   }
 
   const initConfig = {
-    storageBucket: process.env.STORAGE_BUCKET || "mimo-v2-11868.firebasestorage.app",
+    storageBucket: process.env.STORAGE_BUCKET || "old-project-removed.firebasestorage.app",
   };
   if (credential) {
     initConfig.credential = credential;

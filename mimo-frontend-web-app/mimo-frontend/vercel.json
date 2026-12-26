@@ -4,21 +4,59 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/mimo3", "destination": "/index.html" },
-    { "source": "/mimo3/(.*)", "destination": "/index.html" }
+    {
+      "source": "/mimo3",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/mimo3/(.*)",
+      "destination": "/index.html"
+    }
   ],
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" },
-        { "key": "Referrer-Policy", "value": "no-referrer" },
-        { "key": "X-Content-Type-Options", "value": "nosniff" }
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        }
       ]
     },
     {
       "source": "/version.json",
-      "headers": [{ "key": "Cache-Control", "value": "no-store, max-age=0" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store, max-age=0"
+        }
+      ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "query",
+          "key": "kioskId"
+        }
+      ],
+      "destination": "https://mk-8idi636fwgnw.vercel.app/",
+      "permanent": false
+    },
+    {
+      "source": "/:path*",
+      "destination": "https://mk-8idi636fwgnw.vercel.app/?kioskId=CV-001",
+      "permanent": false
     }
   ]
 }

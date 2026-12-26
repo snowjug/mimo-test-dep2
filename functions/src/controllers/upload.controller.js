@@ -525,8 +525,8 @@ const postCreateBlankJob = async (req, res, next) => {
     const isGraph = type === "graph";
     const fileName = isGraph ? "mimo_graph.pdf" : "blank_a4.pdf";
     const actualUrl = isGraph
-      ? "https://storage.googleapis.com/mimo-v2-11868.firebasestorage.app/templates%2Fmimo_graph.pdf"
-      : "https://storage.googleapis.com/mimo-v2-11868.firebasestorage.app/templates%2Fblank_a4.pdf";
+      ? "https://storage.googleapis.com/old-project-removed.firebasestorage.app/templates%2Fmimo_graph.pdf"
+      : "https://storage.googleapis.com/old-project-removed.firebasestorage.app/templates%2Fblank_a4.pdf";
 
     // Determine exact size based on uploaded files
     const fileSize = isGraph ? 1806 : 583;

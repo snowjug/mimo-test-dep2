@@ -7,7 +7,7 @@ const { createFakeFirestore } = require("./helpers/fakeFirestore");
 process.env.JWT_SECRET = "storage-paths-test-secret-fixture-32chars";
 createFakeFirestore().install();
 const S = require("../src/services/storage.service");
-const B = "mimo-v2-11868.firebasestorage.app";
+const B = "old-project-removed.firebasestorage.app";
 
 test("every URL form used by the app resolves to the same object path", () => {
   const p = "uploads/John_Doe/1700000_report v2.pdf";

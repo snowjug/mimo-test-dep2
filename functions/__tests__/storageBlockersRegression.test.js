@@ -352,8 +352,8 @@ test("B3.3: Job cleanup does not mark fileDeleted: true when generation changed"
 // ============================================================================
 
 test("B4.1: Canonical and legacy alias spellings are discovered in reference mode but strictly validated for deletion", () => {
-  const canonical = "mimo-v2-11868.firebasestorage.app";
-  const legacy = "mimo-v2-11868.appspot.com";
+  const canonical = "old-project-removed.firebasestorage.app";
+  const legacy = "old-project-removed.appspot.com";
   const path = "uploads/u1/file.pdf";
 
   const canonicalUrl = `https://firebasestorage.googleapis.com/v0/b/${canonical}/o/${encodeURIComponent(path)}`;

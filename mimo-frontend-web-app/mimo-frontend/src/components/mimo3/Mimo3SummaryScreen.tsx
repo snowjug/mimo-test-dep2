@@ -19,7 +19,7 @@ interface Mimo3SummaryScreenProps {
   christmas?: boolean;
 }
 
-const BACKEND_URL = 'https://api-upqxuj7evq-uc.a.run.app';
+const BACKEND_URL = 'https://old-api-removed.invalid';
 const DEMO_CODES = ['0000', '9999'];
 const AUTO_RESET_SECONDS = 10;
 // Labels shown on the default screen; `issue` is the value the backend already receives.

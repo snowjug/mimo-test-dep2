@@ -56,7 +56,7 @@ const postGoogleLogin = async (req, res) => {
     if (!token) return res.status(400).json({ error: "Token missing" });
     const ticket = await googleClient.verifyIdToken({
       idToken: token,
-      audience: process.env.GOOGLE_CLIENT_ID || "144514765704-a3nm5kgbtehioia9eki37s3t8doasfi1.apps.googleusercontent.com",
+      audience: process.env.GOOGLE_CLIENT_ID || "REMOVED.apps.googleusercontent.com",
     });
     const payload = ticket.getPayload();
     const email = payload.email;

@@ -290,7 +290,7 @@ async function sendWhatsAppOrderCard(to, { orderId, fileName, colorMode, copies,
         `✅ *Payment Confirmed!*\n\nYour Print Code is:\n\n*${printCode}*\n\nHead to any Mimo kiosk, enter this code to collect your prints! 🖨️`
       );
     } else {
-      const paymentLink = `https://api-upqxuj7evq-uc.a.run.app/wa-pay/${orderId}`;
+      const paymentLink = `https://old-api-removed.invalid/wa-pay/${orderId}`;
       await sendWhatsAppMessage(to,
         `Order #${orderId.slice(-6)}\n------------------------\n*Print Job*\nQuantity ${copies}\n------------------------\nTotal            ₹${totalAmount.toFixed(2)}\n\nMimo Printing\n\n💳 *Pay Now:*\n${paymentLink}`
       );
@@ -436,8 +436,8 @@ async function _finalizePayment(from, session, sessionRef, couponCode) {
         customer_name: session.userName || session.userId || "WA User"
       },
       link_meta: {
-        return_url: `https://api-upqxuj7evq-uc.a.run.app/wa-pay-success/${orderId}`,
-        notify_url: `https://api-upqxuj7evq-uc.a.run.app/cashfree-webhook`
+        return_url: `https://old-api-removed.invalid/wa-pay-success/${orderId}`,
+        notify_url: `https://old-api-removed.invalid/cashfree-webhook`
       }
     }, { headers: cashfreeHeaders });
 
