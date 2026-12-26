@@ -4,6 +4,11 @@
   "devCommand": "vite",
   "redirects": [
     {
+      "source": "/",
+      "destination": "https://printmimo.in/",
+      "permanent": true
+    },
+    {
       "source": "/:path*",
       "destination": "https://printmimo.in/:path*",
       "permanent": true
