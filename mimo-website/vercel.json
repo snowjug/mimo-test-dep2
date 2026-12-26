@@ -2,94 +2,11 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "devCommand": "vite",
-  "rewrites": [
+  "redirects": [
     {
-      "source": "/admin",
-      "destination": "/admin/index.html"
-    },
-    {
-      "source": "/admin/(.*)",
-      "destination": "/admin/index.html"
-    },
-    {
-      "source": "/finance",
-      "destination": "/admin/index.html"
-    },
-    {
-      "source": "/finance/(.*)",
-      "destination": "/admin/index.html"
-    },
-    {
-      "source": "/technical",
-      "destination": "/admin/index.html"
-    },
-    {
-      "source": "/technical/(.*)",
-      "destination": "/admin/index.html"
-    },
-    {
-      "source": "/hr",
-      "destination": "/admin/index.html"
-    },
-    {
-      "source": "/hr/(.*)",
-      "destination": "/admin/index.html"
-    },
-    {
-      "source": "/marketing",
-      "destination": "/admin/index.html"
-    },
-    {
-      "source": "/marketing/(.*)",
-      "destination": "/admin/index.html"
-    },
-    {
-      "source": "/",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/landing",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/privacy",
-      "destination": "/privacy.html"
-    },
-    {
-      "source": "/terms",
-      "destination": "/terms.html"
-    },
-    {
-      "source": "/cookie-policy",
-      "destination": "/cookie-policy.html"
-    },
-    {
-      "source": "/contact",
-      "destination": "/contact.html"
-    },
-    {
-      "source": "/about",
-      "destination": "/about.html"
-    },
-    {
-      "source": "/refund-policy",
-      "destination": "/refund-policy.html"
-    },
-    {
-      "source": "/blog",
-      "destination": "/blog.html"
-    },
-    {
-      "source": "/blog/:slug",
-      "destination": "/blog/:slug.html"
-    },
-    {
-      "source": "/tg",
-      "destination": "/tg.html"
-    },
-    {
-      "source": "/(.*)",
-      "destination": "/app.html"
+      "source": "/:path*",
+      "destination": "https://printmimo.in/:path*",
+      "permanent": true
     }
   ]
 }
